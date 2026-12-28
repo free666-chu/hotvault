@@ -27,5 +27,10 @@
   },
   "hot": {
     "default_max_items": 5
+  },
+  "audio": {
+    "loudness_normalize": true,
+    "loudness_target": -16.0,
+    "audio_bitrate": "192k"
   }
 }

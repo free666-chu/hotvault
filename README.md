@@ -145,7 +145,6 @@ HotVault/
 ├─ engines/               第三方引擎与离线模型（Release 附件提供，不入仓库）
 │  ├─ argos/              Argos 离线语言包（packages/）与下载缓存（downloads/）
 │  ├─ pyvideotrans/       pyVideoTrans 4.21 源码、模型缓存与独立 .venv（视频翻译 / 音色克隆）
-│  └─ lingua_haru/        LinguaHaru 7.4.2（旧引擎 + BabelDOC 资源，当前流水线不再调用）
 │  └─ lingua_haru/        LinguaHaru 7.4.2（保留的旧引擎与 BabelDOC 资源，当前流水线不再调用）
 ├─ scripts/
 │  ├─ install_argos_models.py   幂等安装/补装 Argos 离线语言包
@@ -261,6 +260,7 @@ output/2026-12-28/某个热点主题/
 - **大模型仅剩一个手动可选入口**：「分类标准」页的「让大模型生成分类标准」按钮，只有你点击时才向配置的模型发送请求，用于把一句需求转换成分类与关键词方案；生成后仍需预览确认才会保存。不点击不会产生任何大模型请求。
 - 测试按钮：大模型「测试连接」（可选）、离线翻译「测试翻译引擎」、引擎状态卡片各自「测试」，均会真实调用对应引擎；离线翻译测试不需要网络。
 - API Key 只保存在本机 `data/settings.json`，前端只显示脱敏提示（如 `sk-••••abcd`）；当前翻译流程不再把 Key 同步给任何翻译引擎。
+- **视频配音的音频工程参数**写在 `data/settings.json` 的 `audio` 段（也可以直接用环境变量覆盖）：`loudness_normalize`（默认 `true`，成片统一响度）、`loudness_target`（默认 `-16` LUFS）、`audio_bitrate`（默认 `192k`）。改完重启后端生效，不用重装引擎。
 
 ---
 
@@ -304,6 +304,10 @@ output/2026-12-28/某个热点主题/
     - **按角色翻译并克隆各自音色配音**：识别时已把说话人标签写入字幕断句；翻译后 ZipVoice 按每句所属角色使用该角色参考音色合成对应语言；为保证中文/英文都可用，首次运行时用本地 `espeak-ng`（`phonemizer-fork` + `espeakng-loader`）把英文目标文本/英文参考文本转成 IPA 音素并追加到临时词典再交给 ZipVoice。
     - **混回背景音并合成成片**：配音完成后按 `embed_bgm` 把 `instrument.wav` 以 0.8 倍音量重新混入，生成硬字幕 MP4；任务结束阶段显示「多角色配音完成（识别到 N 个角色）」。
     - **已调优的本地配置**：`engines/pyvideotrans/videotrans/cfg.json` 中 `min_speech_duration_ms=500`、`min_silence_duration_ms=350`（避免短句被 VAD 吞掉）、`beam_size=1`/`best_of=1`（faster-whisper tiny 在 `beam_size=5` 时可能提前截断后半段语音）。当前说话人分流按语音聚类，不依赖人工声纹档案；模型支持中文/英文，其他语言建议回退 Edge-TTS。
+
+15. **跨语言配音的三种音色怎么选**：①「多角色自动配音」`__clone__`——保留原片每个人自己的音色，适合中文片子译中文、英文片子译中文；②「已学习音色 · 名称」`__vp__:<id>`——统一用你自己学的那把嗓子；③「目标语言母语音色」`__auto_native__`——不克隆原音色，直接用目标语言的母语发音（中文 `zh-CN-XiaoxiaoNeural`、英文 `en-US-AriaNeural`、日语 `ja-JP-NanamiNeural`、韩语 `ko-KR-SunHiNeural`，走 Edge-TTS，需联网）。中文视频配英文时，克隆音色说外语通常偏慢、带口音，成片往往要把语音提速并延长片尾，这时候换成母语音色最省事；其他目标语言请直接选具体的 Edge-TTS 音色。
+16. **默认语音识别模型改为 `small`（前提是本机已就绪）**：`tiny` 对快速中文口语的识别错误率明显更高，错字幕会连带把翻译和配音拖成又长又乱；`/api/video/info` 现在返回 `default_model`，前端按它预选。只在 `small` 模型缺失时才回落到 `tiny`，首次使用仍需联网从 `HF_ENDPOINT=https://hf-mirror.com` 拉取模型。
+17. **选已学习音色或母语音色时也会做人声分离**：`--is_separate --uvr_model spleeter` 先把人声与背景音拆开，配音完再把背景音混回去（人声说话时侧链自动下压 BGM），避免整条音轨被替换后原片的环境音、音乐全丢。
 
 ---
 

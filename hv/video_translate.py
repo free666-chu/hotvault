@@ -70,10 +70,20 @@ TRANSLATORS = [
 
 VOICE_CLONE = "__clone__"
 VOICE_PROFILE_PREFIX = "__vp__:"
+VOICE_AUTO_NATIVE = "__auto_native__"
 ZIPVOICE_TTS_TYPE = 10
+
+# 跨语言配音时，目标语言的母语音色（Edge-TTS 免费，本地不装模型）
+NATIVE_VOICES = {
+    "zh": "zh-CN-XiaoxiaoNeural",
+    "en": "en-US-AriaNeural",
+    "ja": "ja-JP-NanamiNeural",
+    "ko": "ko-KR-SunHiNeural",
+}
 
 VOICES = [
     {"value": "No", "name": "不配音（只生成字幕/翻译视频，保留原声）"},
+    {"value": VOICE_AUTO_NATIVE, "name": "目标语言母语音色（Edge-TTS 自动匹配，跨语言最自然）"},
     {"value": "zh-CN-XiaoxiaoNeural", "name": "中文女声 · 晓晓（Edge-TTS 免费）"},
     {"value": "zh-CN-XiaoyiNeural", "name": "中文女声 · 晓伊（Edge-TTS 免费）"},
     {"value": "zh-CN-YunxiNeural", "name": "中文男声 · 云希（Edge-TTS 免费）"},
@@ -105,11 +115,17 @@ def _dynamic_voices() -> list[dict[str, str]]:
     return out
 
 
-def _resolve_voice(voice: str) -> tuple[int, str]:
+def _resolve_voice(voice: str, target_lang: str = "") -> tuple[int, str]:
     """返回 (pyVideoTrans tts_type, engine voice_role)。"""
     v = str(voice or "No").strip() or "No"
     if v == VOICE_CLONE:
         return ZIPVOICE_TTS_TYPE, "clone"
+    if v == VOICE_AUTO_NATIVE:
+        # 跨语言配音：直接用目标语言的母语音色，避免中文音色说英文带口音
+        native = NATIVE_VOICES.get(str(target_lang or "").split("-")[0].lower())
+        if native:
+            return 0, native
+        return 0, "No"
     if v.startswith(VOICE_PROFILE_PREFIX):
         pid = v[len(VOICE_PROFILE_PREFIX):]
         if voice_learn.profile_exists(pid):
@@ -318,6 +334,7 @@ def engine_info() -> dict[str, Any]:
         "ffmpeg": ff,
         "disk": disk,
         "models": models,
+        "default_model": "small" if _model_ready("small") else "tiny",
         "active_jobs": active,
         "languages": LANGUAGES,
         "translators": TRANSLATORS,
@@ -365,9 +382,9 @@ def _validate_options(opts: dict[str, Any]) -> dict[str, Any]:
         }
     if src == tgt:
         raise ValueError("源语言和目标语言不能相同")
-    model = str(opts.get("model_name") or "tiny").strip()
-    if model not in {x["value"] for x in MODELS}:
-        model = "tiny"
+    model = str(opts.get("model_name") or "").strip()
+    if not model or model not in {x["value"] for x in MODELS}:
+        model = "small" if _model_ready("small") else "tiny"
     try:
         translate_type = int(opts.get("translate_type", 0))
     except Exception:
@@ -380,6 +397,8 @@ def _validate_options(opts: dict[str, Any]) -> dict[str, Any]:
     is_profile_voice = voice.startswith(VOICE_PROFILE_PREFIX) and voice_learn.profile_exists(voice[len(VOICE_PROFILE_PREFIX):])
     if voice not in static_voice_values and not is_clone_voice and not is_profile_voice:
         voice = "No"
+    if voice == VOICE_AUTO_NATIVE and tgt.split("-")[0] not in NATIVE_VOICES:
+        raise ValueError("「目标语言母语音色」目前支持中文 / 英文 / 日语 / 韩语，其他目标语言请在配音音色里直接选具体的 Edge-TTS 音色")
     if (voice == VOICE_CLONE or is_profile_voice):
         if tgt.split("-")[0] not in ("zh", "en"):
             raise ValueError("ZipVoice 音色克隆配音目前只支持中文 / 英文目标语言，请改选 Edge-TTS 或切换目标语言")
@@ -468,7 +487,7 @@ def enqueue_job(jid: str, safe_name: str, input_path: Path, raw_opts: dict[str, 
 
 def _build_cmd(job: dict[str, Any], input_path: Path | str | None = None) -> list[str]:
     o = job["options"]
-    tts_type, engine_role = _resolve_voice(o["voice_role"])
+    tts_type, engine_role = _resolve_voice(o["voice_role"], o["target_lang"])
     cmd = [
         str(ENGINE_PY),
         str(CLI_FILE),
@@ -486,7 +505,8 @@ def _build_cmd(job: dict[str, Any], input_path: Path | str | None = None) -> lis
         "--clear_cache",
         "--verbose",
     ]
-    if o.get("voice_role") == VOICE_CLONE:
+    _voice_now = str(o.get("voice_role") or "")
+    if _voice_now == VOICE_CLONE:
         # 自动多角色配音：先分离人声/背景音 → 自动识别说话人 → 每个角色克隆各自音色配音 → 混回背景音
         cmd += [
             "--is_separate",
@@ -496,6 +516,12 @@ def _build_cmd(job: dict[str, Any], input_path: Path | str | None = None) -> lis
             "--speaker_model", "built",
             "--voice_autorate",
         ]
+    elif _voice_now.startswith(VOICE_PROFILE_PREFIX):
+        # 已学习音色也要做人声分离：否则原片背景音乐/环境音会被整条替换掉
+        cmd += ["--is_separate", "--uvr_model", "spleeter"]
+    elif _voice_now == VOICE_AUTO_NATIVE:
+        # 母语音色同样保留原片背景音（分离后混回，人声说话时侧链自动下压 BGM）
+        cmd += ["--is_separate", "--uvr_model", "spleeter"]
     return cmd
 
 
@@ -758,6 +784,19 @@ def _run_job(jid: str) -> None:
             _append_log(job, f"[HotVault] 音色配置同步警告：{e}")
 
     cmd = _build_cmd(job, effective_src)
+    _opts_now = job.get("options") or {}
+    _tgt_base = str(_opts_now.get("target_lang") or "").split("-")[0].lower()
+    _voice_now = str(_opts_now.get("voice_role") or "")
+    if _tgt_base and _tgt_base != "zh" and (_voice_now == VOICE_CLONE or _voice_now.startswith(VOICE_PROFILE_PREFIX)):
+        _tip = (
+            "提示：当前用克隆音色配非中文配音，克隆音色说外语通常偏慢、带口音，"
+            "成片很可能需要把语音提速并延长视频末尾。若希望英文像母语者一样自然，"
+            "可在「配音音色」里改选「目标语言母语音色」。"
+        )
+        with _LOCK:
+            job["note"] = _tip
+            _append_log(job, "[HotVault] " + _tip)
+            _save_jobs()
     with _LOCK:
         _append_log(job, "[HotVault] 命令：" + " ".join(f'"{c}"' if " " in c else c for c in cmd[1:]))
     env = os.environ.copy()
@@ -766,6 +805,14 @@ def _run_job(jid: str) -> None:
     # 国内网络优先走 HuggingFace 镜像下载 faster-whisper 模型
     env.setdefault("HF_ENDPOINT", "https://hf-mirror.com")
     env.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
+    # 音频工程参数（可在“设置”里改 settings.json 后生效，也可用环境变量直接覆盖）
+    try:
+        _au = (store.load_settings() or {}).get("audio") or {}
+    except Exception:  # noqa: BLE001
+        _au = {}
+    env.setdefault("HV_LOUDNESS_NORMALIZE", "1" if _au.get("loudness_normalize", True) else "0")
+    env.setdefault("HV_LOUDNESS_TARGET", str(_au.get("loudness_target", -16.0)))
+    env.setdefault("HV_AUDIO_BITRATE", str(_au.get("audio_bitrate", "192k")))
     creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
 
     try:

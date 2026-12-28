@@ -1522,9 +1522,9 @@
           <div class="vt-opts-grid">
             <div class="form-row"><label class="input-label">源语言（视频里的语言）</label><select class="input" id="vt-source">${vtOptionHtml(info.languages, 'en')}</select></div>
             <div class="form-row"><label class="input-label">目标语言（翻译成）</label><select class="input" id="vt-target">${vtOptionHtml(info.languages, 'zh-cn')}</select></div>
-            <div class="form-row"><label class="input-label">语音识别模型（本地 faster-whisper）</label><select class="input" id="vt-model">${vtOptionHtml(info.models, 'tiny')}</select></div>
+            <div class="form-row"><label class="input-label">语音识别模型（本地 faster-whisper）</label><select class="input" id="vt-model">${vtOptionHtml(info.models, info.default_model || 'tiny')}</select><div class="form-hint">默认用 small：tiny 对快速中文口语识别错误率高，错误字幕会连带把翻译和配音拖成又长又乱。</div></div>
             <div class="form-row"><label class="input-label">翻译通道（免费机器翻译，不调用大模型）</label><select class="input" id="vt-translator">${vtOptionHtml(info.translators, 0)}</select></div>
-            <div class="form-row"><label class="input-label">配音音色（默认多角色自动配音）</label><select class="input" id="vt-voice">${vtOptionHtml(info.voices, '__clone__')}</select><div class="form-hint"><b>默认已选「多角色自动配音」</b>：上传视频后自动分离背景音/人声 → 自动识别不同说话人 → 每个角色学习各自音色 → 用中文克隆语音配音并混回背景音。若手动改成「不配音」，成片只会翻译字幕、保留原视频英文声音。多角色模式支持中/英文源语言与中文/英文目标语言。</div></div>
+            <div class="form-row"><label class="input-label">配音音色（默认多角色自动配音）</label><select class="input" id="vt-voice">${vtOptionHtml(info.voices, '__clone__')}</select><div class="form-hint"><b>默认已选「多角色自动配音」</b>：上传视频后自动分离背景音/人声 → 自动识别不同说话人 → 每个角色学习各自音色 → 用中文克隆语音配音并混回背景音。若手动改成「不配音」，成片只会翻译字幕、保留原视频英文声音。多角色模式支持中/英文源语言与中文/英文目标语言。<br>中文视频配英文时，如果克隆出来的音色说英文带口音，可改选「<b>目标语言母语音色</b>」，由 Edge-TTS 用英文母语发音朗读译文（不克隆原音色）。</div></div>
             <div class="form-row"><label class="input-label">字幕嵌入方式</label><select class="input" id="vt-subtitle">${vtOptionHtml(info.subtitle_types, 1)}</select></div>
           </div>
           <div class="row wrap mt12" style="gap:10px;align-items:center">
@@ -1607,7 +1607,7 @@
     const opts = {
       source_lang: $('#vt-source')?.value || 'en',
       target_lang: $('#vt-target')?.value || 'zh-cn',
-      model_name: $('#vt-model')?.value || 'tiny',
+      model_name: $('#vt-model')?.value || (state.videoEngine && state.videoEngine.default_model) || 'tiny',
       translate_type: $('#vt-translator')?.value || '0',
       voice_role: $('#vt-voice')?.value || '__clone__',
       subtitle_type: $('#vt-subtitle')?.value || '1',
