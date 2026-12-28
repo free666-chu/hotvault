@@ -48,7 +48,9 @@
     hotSources: [], schedules: [],
     categories: null, generated: null,
     library: null, topic: null,
+    fileTypes: null,
     settings: null, engines: null,
+    videoInfo: null, videoJobs: [],
     modalSchedule: null, modalTargetIds: [],
   };
 
@@ -58,18 +60,20 @@
     { view: 'tasks', label: '任务中心', icon: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1.2"/><circle cx="3.5" cy="12" r="1.2"/><circle cx="3.5" cy="18" r="1.2"/>' },
     { view: 'schedules', label: '热点与定时', icon: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/>' },
     { view: 'library', label: '内容库', icon: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>' },
+    { view: 'filetypes', label: '文件分类', icon: '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>' },
+    { view: 'videotrans', label: '视频剪辑与翻译', icon: '<rect x="2.5" y="5" width="13" height="14" rx="2"/><path d="m15.5 10 5-3v10l-5-3z"/>' },
     { view: 'categories', label: '分类标准', icon: '<path d="M20.6 13.4 11 3.8H4v7l9.6 9.6a2 2 0 0 0 2.8 0l4.2-4.2a2 2 0 0 0 0-2.8Z"/><circle cx="7.5" cy="7.5" r="1.2"/>' },
     { view: 'settings', label: '系统设置', icon: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>' },
   ];
 
   const VIEW_TITLE = {
     computer: '我的电脑', sites: '站点采集', tasks: '任务中心', schedules: '热点与定时',
-    library: '内容库', categories: '分类标准', settings: '系统设置',
+    library: '内容库', filetypes: '文件分类', videotrans: '视频剪辑与翻译', categories: '分类标准', settings: '系统设置',
   };
 
   const TASK_STATUS = { queued: '排队中', running: '运行中', done: '已完成', failed: '失败', cancelled: '已停止', interrupted: '被中断' };
   const TASK_TYPE = { sites: '站点采集', hot: '热点采集', translate: '主题翻译' };
-  const HOT_KINDS = { auto: '自动识别', weibo: '微博热搜', zhihu: '知乎热榜', baidu: '百度热搜', bilibili: 'B站热门', toutiao: '头条热榜', rss: 'RSS 订阅', json: 'JSON 接口', html: 'HTML 列表' };
+  const HOT_KINDS = { auto: '自动识别', weibo: '微博热搜', zhihu: '知乎热榜', baidu: '百度热搜', bilibili: 'B站热门', toutiao: '头条热榜', rss: 'RSS / 新闻聚合', json: 'JSON 接口', html: 'HTML 列表', roblox: 'Roblox 热门榜', steam: 'Steam 商店榜', netflix: 'Netflix Tudum', dailymotion: 'Dailymotion 热门', wattpad: 'Wattpad 热门', issuu: 'Issuu 趋势', stackexchange: 'Stack Exchange 热门' };
   const TR_STATUS = { ok: '翻译完成', partial: '部分翻译', failed: '翻译失败', skipped: '未翻译', translated: '已翻译', copied: '原样复制', passed: '已完成' };
   const TR_BADGE = { ok: 'badge-green', translated: 'badge-green', copied: 'badge-dim', partial: 'badge-orange', failed: 'badge-red', skipped: 'badge-dim' };
   const ALL_RESOURCE_TYPES = ['文本', '图片', 'PDF', 'Word', 'Excel', 'PPT', '字幕', '音频', '视频'];
@@ -108,6 +112,8 @@
       tasks: '实时进度 · 日志 · 产出',
       schedules: '热榜源 · 定时计划',
       library: params.date ? `${params.date}${params.topic ? ' / ' + params.topic : ''}` : '按日期归档 · 原版 / 翻译版',
+      filetypes: '按文件类型自动归类 · 图片 / 视频 / Word / PDF / 网页 / 文本',
+      videotrans: '视频剪辑 · 音色学习 · 翻译配音 · 一体化工作区',
       categories: '自定义分类条件 · 本地关键词自动分类',
       settings: '离线翻译 · 爬虫 · ArchiveBox · 可选大模型',
       computer: '本地热点采集归档工作站',
@@ -130,6 +136,8 @@
       else if (view === 'tasks') await renderTasks(container, params);
       else if (view === 'schedules') await renderSchedules(container, params);
       else if (view === 'library') await renderLibrary(container, params);
+      else if (view === 'filetypes') await renderFileTypes(container, params);
+      else if (view === 'videotrans') await renderVideoTrans(container, params);
       else if (view === 'categories') await renderCategories(container, params);
       else if (view === 'settings') await renderSettings(container, params);
       else await renderComputer(container, params);
@@ -154,15 +162,16 @@
     const en = state.overview && state.overview.engines;
     if (!en) return;
     const items = [
-      { key: 'scrapling', name: 'Scrapling', ok: !!en.scrapling.ok, section: 'scrapling' },
-      { key: 'archivebox', name: 'ArchiveBox', ok: !!en.archivebox.ok, section: 'archivebox' },
-      { key: 'lingua', name: 'Argos离线翻译', ok: !!en.lingua.ok, section: 'lingua' },
-      { key: 'llm', name: '大模型(可选)', ok: !!en.llm.ok, section: 'llm' },
+      { key: 'scrapling', name: 'Scrapling', ok: !!en.scrapling.ok, section: 'scrapling', view: 'settings' },
+      { key: 'archivebox', name: 'ArchiveBox', ok: !!en.archivebox.ok, section: 'archivebox', view: 'settings' },
+      { key: 'lingua', name: 'Argos离线翻译', ok: !!en.lingua.ok, section: 'lingua', view: 'settings' },
+      { key: 'videotrans', name: '视频翻译', ok: !!en.videotrans.ok, section: 'videotrans', view: 'videotrans' },
+      { key: 'llm', name: '大模型(可选)', ok: !!en.llm.ok, section: 'llm', view: 'settings' },
     ];
     const chips = $('#engine-chips');
-    if (chips) chips.innerHTML = items.map((i) => `<button class="chip-engine ${i.ok ? 'on' : 'off'}" data-action="go" data-view="settings" data-section="${i.section}" title="${i.ok ? '引擎就绪' : '未就绪 / 未配置'}"><i></i>${i.name}</button>`).join('');
+    if (chips) chips.innerHTML = items.map((i) => `<button class="chip-engine ${i.ok ? 'on' : 'off'}" data-action="go" data-view="${i.view}" data-section="${i.section}" title="${i.ok ? '引擎就绪' : '未就绪 / 未配置'}"><i></i>${i.name}</button>`).join('');
     const mini = $('#sidebar-engines');
-    if (mini) mini.innerHTML = items.map((i) => `<span class="engine-dot ${i.ok ? 'on' : 'off'}" data-action="go" data-view="settings" data-section="${i.section}" title="${i.name}">${i.name}</span>`).join('');
+    if (mini) mini.innerHTML = items.map((i) => `<span class="engine-dot ${i.ok ? 'on' : 'off'}" data-action="go" data-view="${i.view}" data-section="${i.section}" title="${i.name}">${i.name}</span>`).join('');
   }
 
   function startClock() {
@@ -406,18 +415,22 @@
             <div class="row wrap" style="gap:6px">
               <span class="site-name">${esc(s.name)}</span>
               <span class="badge badge-cyan">${esc(HOT_KINDS[s.mode] ? (s.mode === 'auto' ? '自动模式' : s.mode === 'http' ? 'HTTP 直连' : '隐身浏览器') : s.mode)}</span>
+              ${s.profile ? `<span class="badge badge-green" title="${esc(s.profile.strategy)}">专属解析：${esc(s.profile.label)}</span>` : ''}
               ${s.category_hint ? `<span class="badge badge-violet">分类提示：${esc(s.category_hint)}</span>` : ''}
               ${s.enabled ? '' : '<span class="badge badge-dim">已停用</span>'}
             </div>
             <div class="site-url" data-action="open-url" data-url="${esc(s.url)}" title="在浏览器打开 ${esc(s.url)}">${esc(s.url)}</div>
+            ${s.profile ? `<div class="small muted" style="margin-top:4px;line-height:1.5">策略：${esc(s.profile.strategy)}</div>` : ''}
           </div>
         </div>
         <div class="site-meta small muted">
           <span>抓取数量上限 <b style="color:#9fe8ff">${s.max_pages} 页</b></span>
+          <span>· 子域名 <b style="color:#9fe8ff">${s.include_subdomains !== false ? '同时抓取' : '不抓取'}</b></span>
           <span>· 累计主题 ${s.topic_count || 0}</span>
           <span>· 上次运行 ${s.last_run ? fmtTime(s.last_run) + (s.last_status === 'failed' ? '（失败）' : '') : '尚未运行'}</span>
         </div>
         <div class="row wrap" style="gap:14px">
+          <label class="switch sm"><input type="checkbox" data-change="site-field" data-id="${esc(s.id)}" data-field="include_subdomains" ${s.include_subdomains !== false ? 'checked' : ''}><span class="track"></span>同时抓取子域名</label>
           <label class="switch sm"><input type="checkbox" data-change="site-field" data-id="${esc(s.id)}" data-field="translate" ${s.translate !== false ? 'checked' : ''}><span class="track"></span>自动翻译</label>
           <label class="switch sm"><input type="checkbox" data-change="site-field" data-id="${esc(s.id)}" data-field="attachments" ${s.attachments !== false ? 'checked' : ''}><span class="track"></span>下载附件</label>
           <label class="switch sm"><input type="checkbox" data-change="site-field" data-id="${esc(s.id)}" data-field="enabled" ${s.enabled !== false ? 'checked' : ''}><span class="track"></span>启用</label>
@@ -434,8 +447,8 @@
     container.innerHTML = `
       <div class="page-head">
         <div>
-          <h1 class="page-title">站点采集 <small>自定义网站 · 自定义名称 · 自定义抓取数量</small></h1>
-          <p class="page-sub">每个站点抓取首页 + 最多 N 页正文，自动下载图片/附件/音视频/字幕，自动翻译为简体中文并按日期归档到「主题/原版 + 翻译版」。</p>
+          <h1 class="page-title">站点采集 <small>自定义网站 · 自定义名称 · 自定义抓取数量 · 同时抓取子域名</small></h1>
+          <p class="page-sub">每个站点按专属策略抓取最多 N 条真实内容（已为 13 个常见站点分别配置 RSS / 浏览器渲染 / yt-dlp / 公开接口 / 趋势榜 / 官方摘要等路径），自动剔除导航、页脚、登录壳等无意义页面，自动下载图片/附件/音视频/字幕，自动翻译为简体中文并按日期归档到「主题/原版 + 翻译版」。</p>
         </div>
         <div class="page-actions">
           <button class="btn" data-action="go" data-view="library">内容库</button>
@@ -462,7 +475,7 @@
   }
 
   function openSiteModal(site) {
-    const s = site || { name: '', url: '', mode: 'auto', max_pages: 3, category_hint: '', translate: true, attachments: true, enabled: true };
+    const s = site || { name: '', url: '', mode: 'auto', max_pages: 3, category_hint: '', translate: true, attachments: true, include_subdomains: true, enabled: true };
     const cats = (state.categories && state.categories.categories) || [];
     openModal({
       title: site ? `编辑站点 · ${site.name}` : '新增采集站点',
@@ -477,11 +490,12 @@
           </select></div>
           <div class="form-row"><label class="input-label">抓取数量（该站点最多抓取页数，1–100）</label><input class="input" id="sf-pages" type="number" min="1" max="100" value="${s.max_pages || 3}"></div>
         </div>
-        <div class="form-row"><label class="input-label">分类提示（可选，引导 AI 归入指定分类）</label><select class="input" id="sf-hint">
-          <option value="">不指定（交给 AI 自动判断）</option>
+        <div class="form-row"><label class="input-label">分类提示（可选，引导本地关键词规则优先归入指定分类）</label><select class="input" id="sf-hint">
+          <option value="">不指定（交给本地关键词自动判断）</option>
           ${cats.map((c) => `<option value="${esc(c.name)}" ${s.category_hint === c.name ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
         </select></div>
         <div class="row wrap" style="gap:18px;margin-top:8px">
+          <label class="switch"><input type="checkbox" id="sf-subdomains" ${s.include_subdomains !== false ? 'checked' : ''}><span class="track"></span>同时抓取子域名（如 blog./news./m.）</label>
           <label class="switch"><input type="checkbox" id="sf-translate" ${s.translate !== false ? 'checked' : ''}><span class="track"></span>自动翻译为简体中文</label>
           <label class="switch"><input type="checkbox" id="sf-attach" ${s.attachments !== false ? 'checked' : ''}><span class="track"></span>下载图片/附件/音视频/字幕</label>
           <label class="switch"><input type="checkbox" id="sf-enabled" ${s.enabled !== false ? 'checked' : ''}><span class="track"></span>启用该站点</label>
@@ -499,6 +513,7 @@
       max_pages: parseInt($('#sf-pages').value, 10) || 3,
       category_hint: $('#sf-hint').value,
       translate: $('#sf-translate').checked, attachments: $('#sf-attach').checked, enabled: $('#sf-enabled').checked,
+      include_subdomains: $('#sf-subdomains').checked,
     };
     try {
       if (id) await api(`/api/sites/${id}`, { method: 'PUT', body });
@@ -732,7 +747,7 @@
         </div>
       </div>
 
-      <div class="section-title">热点源 <span class="count">${state.hotSources.length} 个 · 启用 ${state.hotSources.filter((s) => s.enabled !== false).length} 个 · 支持微博/知乎/百度/B站/头条/RSS/自定义</span></div>
+      <div class="section-title">热点源 <span class="count">${state.hotSources.length} 个 · 启用 ${state.hotSources.filter((s) => s.enabled !== false).length} 个 · 支持国内热榜 / 海外娱乐平台 / RSS / 自定义</span></div>
       ${state.hotSources.length ? `<div class="grid g3">${hotCards}</div>` : '<div class="empty">暂无热点源，点击「新增热点源」添加</div>'}
 
       <div class="section-title" style="margin-top:24px">定时任务 <span class="count">${state.schedules.length} 个 · 启用 ${state.schedules.filter((s) => s.enabled).length} 个</span></div>
@@ -875,9 +890,12 @@
   /*  view: 内容库                                                      */
   /* ------------------------------------------------------------------ */
 
-  function matchTopic(t, q, cat, src) {
+  function matchTopic(t, q, cat, src, quality) {
     if (cat && t.category !== cat) return false;
     if (src && t.source_type !== src) return false;
+    const qlvl = (t.quality || {}).level || '';
+    if (quality === 'valid' && !['ok', 'video', 'feed', 'trend'].includes(qlvl)) return false;
+    if (quality === 'low' && !['low', 'summary', 'fallback'].includes(qlvl)) return false;
     if (q) {
       const hay = [t.title, t.summary, t.source, (t.tags || []).join(' '), t.category, t.topic].join(' ').toLowerCase();
       if (!hay.includes(q)) return false;
@@ -894,6 +912,7 @@
     const ql = q.toLowerCase();
     const cat = params.cat || '';
     const src = params.src || '';
+    const quality = params.quality || 'valid';
     let date = params.date || '';
     let topic = params.topic || '';
     if (topic && !date) {
@@ -910,7 +929,7 @@
           <span>全部日期</span><span class="badge badge-dim">${totalTopics}</span>
         </div>
       </div>` + dates.map((d) => {
-        const topics = (d.topics || []).filter((t) => matchTopic(t, ql, cat, src));
+        const topics = (d.topics || []).filter((t) => matchTopic(t, ql, cat, src, quality));
         return `<div class="date-block">
           <div class="date-head ${date === d.date && !topic ? 'active' : ''}" data-action="select-date" data-date="${esc(d.date)}">
             <span>${esc(d.date)}</span><span class="badge ${date === d.date ? 'badge-cyan' : 'badge-dim'}">${topics.length}${topics.length !== d.count ? '/' + d.count : ''}</span>
@@ -929,10 +948,18 @@
     } else {
       const list = [];
       const sourceDates = date ? dates.filter((d) => d.date === date) : dates;
-      sourceDates.forEach((d) => (d.topics || []).forEach((t) => { if (matchTopic(t, ql, cat, src)) list.push({ ...t, date: t.date || d.date }); }));
+      sourceDates.forEach((d) => (d.topics || []).forEach((t) => { if (matchTopic(t, ql, cat, src, quality)) list.push({ ...t, date: t.date || d.date }); }));
+      const qLevelBadge = (t) => {
+        const lv = (t.quality || {}).level || '';
+        if (lv === 'summary' || lv === 'fallback') return '<span class="badge badge-orange">仅摘要/回退</span>';
+        if (lv === 'low') return '<span class="badge badge-red">无有效正文</span>';
+        if (lv === 'feed') return '<span class="badge badge-cyan">官方摘要 / 资讯</span>';
+        if (lv === 'trend') return '<span class="badge badge-cyan">趋势榜数据</span>';
+        return '';
+      };
       const cardsHtml = list.map((t) => `
         <div class="card hoverable topic-card" data-action="open-topic" data-date="${esc(t.date)}" data-topic="${esc(t.topic)}">
-          <div class="row wrap" style="gap:6px">${categoryBadge(t.category)}${sourceBadge(t.source_type)}<span class="badge badge-dim">${esc(t.date)}</span></div>
+          <div class="row wrap" style="gap:6px">${categoryBadge(t.category)}${sourceBadge(t.source_type)}<span class="badge badge-dim">${esc(t.date)}</span>${qLevelBadge(t)}</div>
           <div style="font-size:14.5px;font-weight:700;line-height:1.45" class="clamp2">${esc(t.title || t.topic)}</div>
           <div class="small muted clamp2">${esc(t.summary || '暂无摘要')}</div>
           <div class="row wrap tiny dim" style="gap:8px">
@@ -952,9 +979,16 @@
           <select class="input" id="lib-src" data-change="apply-lib-filter">
             <option value="">全部来源类型</option><option value="site" ${src === 'site' ? 'selected' : ''}>站点采集</option><option value="hot" ${src === 'hot' ? 'selected' : ''}>热点采集</option>
           </select>
+          <select class="input" id="lib-quality" data-change="apply-lib-filter" title="按正文质量筛选">
+            <option value="valid" ${quality === 'valid' ? 'selected' : ''}>仅有效正文（推荐）</option>
+            <option value="all" ${quality === 'all' ? 'selected' : ''}>全部质量</option>
+            <option value="low" ${quality === 'low' ? 'selected' : ''}>仅低质/回退条目</option>
+          </select>
           <button class="btn btn-sm btn-primary" data-action="apply-lib-filter">筛选</button>
           <button class="btn btn-sm" data-action="reset-lib-filter">重置</button>
-          <span class="small muted">共 <b style="color:#9fe8ff">${list.length}</b> 个主题</span>
+          <button class="btn btn-sm" data-action="cleanup-library" title="把 ArchiveBox 整站镜像的 JS/CSS/字体等程序文件移到 data/archivebox，不删除">清理程序文件</button>
+          <button class="btn btn-sm" data-action="cleanup-silent-videos" title="把没有音轨或完全静音的视频移到 data/archivebox/silent_videos_quarantine，不删除">清理无声视频</button>
+          <span class="small muted">共 <b style="color:#9fe8ff">${list.length}</b> 个主题${quality === 'valid' ? '（已隐藏低质/回退条目）' : ''}</span>
         </div>
         ${cardsHtml ? `<div class="topic-grid">${cardsHtml}</div>` : `<div class="empty"><div class="big">${totalTopics ? '没有符合筛选条件的主题' : '内容库还是空的'}</div><div class="small mb12">${totalTopics ? '试试更换关键词或分类' : '采集任务完成后，内容会按「日期 / 主题 / 原版 + 翻译版」自动归档到这里'}</div>${totalTopics ? '<button class="btn btn-sm" data-action="reset-lib-filter">清除筛选</button>' : '<button class="btn btn-primary btn-sm" data-action="go" data-view="sites">去站点采集</button> <button class="btn btn-sm" data-action="run-all-hot">立即抓取热点</button>'}</div>`}
       `;
@@ -967,6 +1001,7 @@
           <p class="page-sub">目录结构：<span class="mono">output/YYYY-MM-DD/主题名/原版|翻译版</span>；点击左侧日期或主题、以及任意文件按钮都可直接跳转或预览。</p>
         </div>
         <div class="page-actions">
+          <button class="btn btn-sm" data-action="go" data-view="filetypes">按文件类型分类</button>
           <button class="btn btn-sm" data-action="refresh">刷新</button>
           <button class="btn btn-sm" data-action="select-date" data-date="${esc(new Date().toISOString().slice(0, 10))}">今日</button>
           <button class="btn btn-sm" data-action="reveal" data-path="${esc((state.overview && state.overview.paths && state.overview.paths.output) || '')}">打开内容库文件夹</button>
@@ -1026,7 +1061,16 @@
     }
 
     const trText = tr.status ? `${TR_STATUS[tr.status] || tr.status} · 成功 ${tr.ok ?? 0} / 共 ${tr.total ?? 0}` : '尚未翻译';
-    const abxText = abx.ok ? '已存档（WARC + HTML）' : abx.skipped ? '已跳过' : abx.error ? '失败：' + String(abx.error).slice(0, 30) : '未存档';
+    const abxText = abx.location && abx.skipped ? '已移出内容库（' + abx.location + '）' : abx.ok ? '已存档（WARC + HTML）' : abx.skipped ? '已跳过（默认不抓整站镜像，避免程序文件污染）' : abx.error ? '失败：' + String(abx.error).slice(0, 30) : '未存档';
+    const q = m.quality || {};
+    const qLevel = q.level || '';
+    const qBadge = qLevel === 'summary' ? '<span class="badge badge-orange">仅页面摘要（正文为导航/脚本壳）</span>'
+      : qLevel === 'low' ? '<span class="badge badge-red">无有效正文</span>'
+      : qLevel === 'video' ? '<span class="badge badge-green">视频页元数据</span>'
+      : qLevel === 'feed' ? '<span class="badge badge-cyan">官方 RSS 摘要 / 资讯</span>'
+      : qLevel === 'trend' ? '<span class="badge badge-cyan">趋势榜数据</span>'
+      : qLevel === 'fallback' ? '<span class="badge badge-orange">段落回退抽取</span>' : '';
+    const qText = { ok: '正文有效（主体内容抽取成功）', video: '视频页：提取频道/发布时间/时长/简介', feed: '官方 RSS 摘要 / 资讯：原站不可直抓，保存标题、摘要、发布时间与配图', trend: '趋势榜数据：X 首页登录墙，保存话题、排名、讨论量与搜索链接', fallback: '回退段落抽取', summary: '仅页面摘要：页面主体是导航、页脚或脚本壳，未抓到有效正文', low: '无有效正文（已保留原网页快照）' }[qLevel] || '—';
 
     return `
       <div class="row wrap mb12" style="gap:8px">
@@ -1036,6 +1080,7 @@
       <div class="card detail-hero">
         <div class="row wrap" style="gap:6px">
           ${categoryBadge(m.category)}${sourceBadge(m.source_type)}<span class="badge badge-dim">${esc(date)}</span>
+          ${qBadge}
           ${(m.tags || []).slice(0, 6).map((t) => `<span class="chip">#${esc(t)}</span>`).join('')}
         </div>
         <h2 class="detail-title" style="margin-top:8px">${esc(m.title || topic)}</h2>
@@ -1055,6 +1100,7 @@
           <div class="meta-box"><div class="k">文件数量</div><div class="v">原版 ${origCount} · 翻译版 ${transCount}</div></div>
           <div class="meta-box"><div class="k">翻译状态</div><div class="v">${esc(trText)}</div></div>
           <div class="meta-box"><div class="k">ArchiveBox 快照</div><div class="v">${esc(abxText)}</div></div>
+          <div class="meta-box"><div class="k">正文质量</div><div class="v small">${esc(qText)}</div></div>
           <div class="meta-box"><div class="k">分类方式</div><div class="v">${m.classification?.by === 'llm' ? '大模型（旧数据）' : '本地关键词规则（不调用大模型）'}${m.score ? ' · 置信 ' + Number(m.score).toFixed(2) : ''}</div></div>
           <div class="meta-box"><div class="k">分类依据</div><div class="v small">${esc((m.classification && m.classification.reason) || '—')}</div></div>
         </div>
@@ -1070,7 +1116,538 @@
     const q = ($('#lib-search') || {}).value || '';
     const cat = ($('#lib-cat') || {}).value || '';
     const src = ($('#lib-src') || {}).value || '';
-    go('library', { date: state.params.date || '', q, cat, src });
+    const quality = ($('#lib-quality') || {}).value || 'valid';
+    go('library', { date: state.params.date || '', q, cat, src, quality });
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  view: 文件分类（按文件类型）                                      */
+  /* ------------------------------------------------------------------ */
+
+  const FT_COLORS = {
+    word: '#7ca7ff', pdf: '#ff8a9b', image: '#ffc26e', video: '#ff9edb',
+    audio: '#c4a6ff', subtitle: '#7fe3f0', web: '#79b8ff', text: '#9fb6d6',
+    excel: '#7fe8b8', ppt: '#ffab73', data: '#d8a6ff', archive: '#f59bc1', other: '#9ca3af',
+  };
+
+  function ftColor(key) { return FT_COLORS[key] || '#9ca3af'; }
+
+  function ftFileRow(f) {
+    const c = ftColor(f.type_key);
+    const sub = [f.date, f.topic_title || f.topic, f.variant_name, f.sub].filter(Boolean).join(' · ');
+    return `<div class="file-row ft-file-row">
+      <span class="kind-badge ft-kind-badge" style="color:${c};border-color:${c}55;background:${c}14" title="${esc(f.ext || '无扩展名')}">${esc(f.type_name)}</span>
+      <div class="fname ft-fname" title="${esc(f.path)}">
+        <div class="ellipsis" style="font-weight:600">${esc(f.name)}</div>
+        <div class="small dim ellipsis">${esc(sub)}</div>
+      </div>
+      <span class="badge ${f.variant === 'original' ? 'badge-violet' : 'badge-green'}">${esc(f.variant_name)}</span>
+      <span class="fsize">${fmtBytes(f.size)}</span>
+      <button class="btn btn-xs" data-action="preview-file" data-path="${esc(f.path)}">预览</button>
+      <a class="btn btn-xs" href="/api/raw?path=${encodeURIComponent(f.path)}&download=1" target="_blank" rel="noopener">下载</a>
+      <button class="btn btn-xs" data-action="open-topic" data-date="${esc(f.date)}" data-topic="${esc(f.topic)}">主题</button>
+      <button class="btn btn-xs btn-ghost" data-action="reveal" data-path="${esc(f.path)}">位置</button>
+    </div>`;
+  }
+
+  function ftMoreHtml(d) {
+    if (!d || !d.files || d.files.length >= d.filtered_count) return '';
+    return `<button class="btn btn-sm" id="ft-more-btn" data-action="ft-load-more">加载更多（已显示 ${fmtNum(d.files.length)} / ${fmtNum(d.filtered_count)}）</button>`;
+  }
+
+  function ftCurrentFilters(extra = {}) {
+    const s = (state.fileTypes && state.fileTypes.scope) || {};
+    const q = $('#ft-search') ? $('#ft-search').value.trim() : (s.q || '');
+    const variant = $('#ft-variant') ? $('#ft-variant').value : (s.variant || '');
+    const date = $('#ft-date') ? $('#ft-date').value : (s.date || '');
+    const type = extra.type !== undefined ? extra.type : (s.type || '');
+    return { type, variant, date, q };
+  }
+
+  async function renderFileTypes(container, params) {
+    if (!state.overview) { try { await loadOverview(); } catch (e) { /* ignore */ } }
+    const qs = new URLSearchParams();
+    ['type', 'variant', 'date', 'q'].forEach((k) => { if (params[k]) qs.set(k, params[k]); });
+    const data = await api('/api/file-types' + (qs.toString() ? '?' + qs.toString() : ''));
+    state.fileTypes = data;
+    const scope = data.scope || {};
+    const activeType = scope.type || '';
+    const activeCat = (data.categories || []).find((c) => c.key === activeType);
+    const total = data.total_files || 0;
+    const totalBytes = data.total_bytes || 0;
+    const allCard = `<button class="card card-pad-sm ft-type-card ${!activeType ? 'active' : ''}" data-action="ft-select-type" data-type="" style="--ft-color:#3fe0ff">
+        <div class="row-between"><span class="ft-type-name"><i class="ft-dot"></i>全部文件</span><span class="ft-type-count">${fmtNum(total)}</span></div>
+        <div class="small dim ft-type-meta">${fmtBytes(totalBytes)} · 原版 ${fmtNum(data.total_original)} · 翻译版 ${fmtNum(data.total_translated)}</div>
+      </button>`;
+    const typeCards = (data.categories || []).map((c) => {
+      const col = ftColor(c.key);
+      return `<button class="card card-pad-sm ft-type-card ${activeType === c.key ? 'active' : ''} ${c.count ? '' : 'zero'}" data-action="ft-select-type" data-type="${esc(c.key)}" style="--ft-color:${col}" title="${esc(c.desc || '')}">
+        <div class="row-between"><span class="ft-type-name"><i class="ft-dot"></i>${esc(c.name)}</span><span class="ft-type-count">${fmtNum(c.count)}</span></div>
+        <div class="small dim ft-type-meta">${fmtBytes(c.bytes)} · 原版 ${fmtNum(c.original)} · 翻译版 ${fmtNum(c.translated)}</div>
+      </button>`;
+    }).join('');
+    const rows = (data.files || []).map(ftFileRow).join('');
+    const dates = data.dates || [];
+    const emptyHtml = total
+      ? `<div class="empty"><div class="big">没有符合筛选条件的文件</div><div class="small mb12">试试切换类型、版本或清空搜索关键词</div><button class="btn btn-sm" data-action="reset-ft-filter">清除筛选</button></div>`
+      : `<div class="empty"><div class="big">内容库还没有可分类的文件</div><div class="small mb12">采集任务完成后，图片、视频、Word、PDF、网页等会自动出现在这里</div><button class="btn btn-primary btn-sm" data-action="go" data-view="sites">去站点采集</button></div>`;
+
+    container.innerHTML = `
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">文件分类 <small>按文件类型自动归类 · 原版 / 翻译版</small></h1>
+          <p class="page-sub">自动扫描内容库里每个主题的 <span class="mono">原版</span> 与 <span class="mono">翻译版</span> 文件，按图片、视频、音频、Word、PDF、网页、文本等类型归类；已自动过滤 <span class="mono">_docx_img_cache</span>、ArchiveBox 镜像、脚本等程序文件，结果可预览、下载或跳回所属主题。</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-sm" data-action="refresh">刷新</button>
+          <button class="btn btn-sm" data-action="cleanup-silent-videos" title="把没有音轨或完全静音的视频移到隔离区，不删除">清理无声视频</button>
+          <button class="btn btn-sm" data-action="go" data-view="library">返回内容库</button>
+          <button class="btn btn-sm" data-action="reveal" data-path="${esc((state.overview && state.overview.paths && state.overview.paths.output) || '')}">打开内容库文件夹</button>
+        </div>
+      </div>
+      <div class="row wrap mb12" style="gap:6px">
+        <span class="badge badge-cyan">共 ${fmtNum(total)} 个内容文件</span>
+        <span class="badge badge-dim">${fmtBytes(totalBytes)}</span>
+        <span class="badge badge-violet">原版 ${fmtNum(data.total_original)}</span>
+        <span class="badge badge-green">翻译版 ${fmtNum(data.total_translated)}</span>
+        <span class="badge badge-dim">${fmtNum(data.total_topics)} 个主题</span>
+      </div>
+      <div class="ft-type-grid">${allCard}${typeCards}</div>
+      <div class="filter-bar ft-filter-bar">
+        <input class="input" id="ft-search" type="text" placeholder="搜索文件名 / 主题 / 日期 / 分类…" value="${esc(scope.q || '')}" data-enter="apply-ft-filter">
+        <select class="input" id="ft-variant" data-change="apply-ft-filter">
+          <option value="">全部版本</option>
+          <option value="original" ${scope.variant === 'original' ? 'selected' : ''}>原版</option>
+          <option value="translated" ${scope.variant === 'translated' ? 'selected' : ''}>翻译版</option>
+        </select>
+        <select class="input" id="ft-date" data-change="apply-ft-filter">
+          <option value="">全部日期</option>
+          ${dates.map((d) => `<option value="${esc(d.date)}" ${scope.date === d.date ? 'selected' : ''}>${esc(d.date)}（${d.count}）</option>`).join('')}
+        </select>
+        <button class="btn btn-sm btn-primary" data-action="apply-ft-filter">筛选</button>
+        <button class="btn btn-sm" data-action="reset-ft-filter">重置</button>
+        <span class="small muted">筛选结果 <b style="color:#9fe8ff">${fmtNum(data.filtered_count)}</b> 个${activeCat ? ' · ' + esc(activeCat.name) : ''}</span>
+      </div>
+      <div class="section-title" style="margin:16px 2px 8px">文件列表 <span class="count">显示 <span id="ft-shown">${fmtNum((data.files || []).length)}</span> / ${fmtNum(data.filtered_count)} · 按日期与主题归档</span></div>
+      <div class="card" style="padding:8px" id="ft-file-list">${rows || emptyHtml}</div>
+      <div class="mt12" id="ft-more">${ftMoreHtml(data)}</div>
+    `;
+  }
+
+  function applyFtFilter() { go('filetypes', ftCurrentFilters()); }
+
+  async function loadMoreFileTypes() {
+    const d = state.fileTypes;
+    if (!d) return;
+    const s = d.scope || {};
+    const qs = new URLSearchParams();
+    if (s.type) qs.set('type', s.type);
+    if (s.variant) qs.set('variant', s.variant);
+    if (s.date) qs.set('date', s.date);
+    if (s.q) qs.set('q', s.q);
+    qs.set('limit', d.limit || 300);
+    qs.set('offset', (d.files || []).length);
+    const btn = $('#ft-more-btn');
+    if (btn) { btn.disabled = true; btn.textContent = '加载中…'; }
+    try {
+      const r = await api('/api/file-types?' + qs.toString());
+      const box = $('#ft-file-list');
+      if (box) box.insertAdjacentHTML('beforeend', (r.files || []).map(ftFileRow).join(''));
+      state.fileTypes = { ...d, files: (d.files || []).concat(r.files || []) };
+      const shown = $('#ft-shown'); if (shown) shown.textContent = fmtNum(state.fileTypes.files.length);
+      const more = $('#ft-more'); if (more) more.innerHTML = ftMoreHtml(state.fileTypes);
+    } catch (err) {
+      toast(err.message, 'err');
+      if (btn) { btn.disabled = false; btn.textContent = `加载更多（已显示 ${fmtNum((d.files || []).length)} / ${fmtNum(d.filtered_count)}）`; }
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  view: 视频翻译（pyVideoTrans）                                     */
+  /* ------------------------------------------------------------------ */
+
+  const VT_STATUS = { queued: '排队中', running: '处理中', done: '已完成', failed: '失败', cancelled: '已取消', interrupted: '被中断' };
+  const VT_STATUS_BADGE = { queued: 'badge-orange', running: 'badge-cyan', done: 'badge-green', failed: 'badge-red', cancelled: 'badge-dim', interrupted: 'badge-dim' };
+
+  function vtOptionHtml(items, selected) {
+    return (items || []).map((it) => {
+      const val = it.value !== undefined ? it.value : it.code;
+      const sel = String(val) === String(selected) ? ' selected' : '';
+      return `<option value="${esc(val)}"${sel}>${esc(it.name)}</option>`;
+    }).join('');
+  }
+
+  function vtMediaUrl(jid, rel) {
+    const parts = String(rel || '').split('/').map((x) => encodeURIComponent(x)).join('/');
+    return `/vt-media/${encodeURIComponent(jid)}/${parts}`;
+  }
+
+  function voiceProfileListHtml(info) {
+    const profiles = info.voice_profiles || [];
+    if (!profiles.length) {
+      return `<div class="small dim">还没有学习过音色。上传一段 3–10 秒清晰人声，点「学习音色」即可生成可复用的本地音色。</div>`;
+    }
+    return `<div class="small muted mb8">已学习音色 ${profiles.length} 个（保存在本机，可反复用于不同视频翻译）</div>` + profiles.map((p) => `
+      <div style="border:1px solid var(--line);border-radius:9px;padding:8px 10px;margin-bottom:6px">
+        <div class="row-between wrap" style="gap:8px">
+          <div style="min-width:0">
+            <b>${esc(p.name || '未命名音色')}</b>
+            <span class="badge badge-cyan">${esc(String(p.language || 'auto').toUpperCase())}</span>
+            <span class="tiny muted">${esc(p.duration_sec || 0)} 秒</span>
+            <div class="tiny muted" style="word-break:break-all;margin-top:3px">参考文字：${esc(p.ref_text || '')}</div>
+          </div>
+          <div class="row wrap" style="gap:6px">
+            <button class="btn btn-sm" data-action="vt-voice-use" data-id="${esc(p.id)}">设为配音音色</button>
+            <button class="btn btn-sm" data-action="vt-voice-preview" data-id="${esc(p.id)}">试听音色</button>
+            <button class="btn btn-sm" data-action="vt-voice-delete" data-id="${esc(p.id)}">删除</button>
+          </div>
+        </div>
+        <div id="vp-audio-${esc(p.id)}" class="mt8">${p.preview_url ? `<audio controls preload="none" src="${esc(p.preview_url)}?t=${esc(p.preview_mtime || 0)}" style="height:28px;max-width:260px"></audio>` : '<span class="tiny dim">点「试听音色」用这段声音合成一句示例（CPU 首次约 1 分钟）</span>'}</div>
+      </div>`).join('');
+  }
+
+  function vtSyncVoiceUi() {
+    const info = state.videoInfo || {};
+    const sel = $('#vt-voice');
+    if (sel) {
+      const cur = sel.value || '__clone__';
+      sel.innerHTML = vtOptionHtml(info.voices, '__clone__');
+      if ([...sel.options].some((o) => o.value === cur)) sel.value = cur;
+    }
+    const list = $('#vp-list');
+    if (list) list.innerHTML = voiceProfileListHtml(info);
+  }
+
+  function vtEngineHtml(info) {
+    const ok = !!info.ok;
+    const zp = (info.voice_modules && info.voice_modules.zipvoice) || {};
+    const multi = (info.voice_modules && info.voice_modules.multi_speaker) || {};
+    const models = (info.models || []).map((m) => `<span class="badge ${m.ready ? 'badge-green' : 'badge-dim'}" title="${m.ready ? '模型已下载到本地' : '首次使用会自动从 HuggingFace 镜像下载'}">${esc(String(m.name).split('（')[0])}${m.ready ? ' 已就绪' : ' 未下载'}</span>`).join(' ');
+    const ff = info.ffmpeg || {};
+    return `<div class="row-between wrap" style="gap:8px">
+        <div class="row wrap" style="gap:8px">
+          <span class="badge ${ok ? 'badge-green' : 'badge-orange'}">${ok ? 'pyVideoTrans 已就绪' : 'pyVideoTrans 未就绪'}</span>
+          <span class="small muted">v${esc(info.version || '')} · 任务 ${info.active_jobs || 0} 个进行中</span>
+        </div>
+        <button class="btn btn-sm" data-action="vt-test-engine">测试引擎</button>
+      </div>
+      <div class="vt-info-grid mt12">
+        <div class="meta-box"><div class="k">运行环境</div><div class="v">${info.python_ok ? 'Python 独立环境已安装' : '缺少 Python 环境'} · ${info.package_count || 0} 个依赖包</div></div>
+        <div class="meta-box"><div class="k">FFmpeg</div><div class="v">${ff.ok ? esc(ff.source || '可用') : '未找到（视频合成会失败）'}</div></div>
+        <div class="meta-box"><div class="k">磁盘剩余</div><div class="v">${esc(info.disk?.free_gb ?? '—')} GB / ${esc(info.disk?.total_gb ?? '—')} GB</div></div>
+        <div class="meta-box"><div class="k">引擎目录</div><div class="v mono" style="font-size:11px;word-break:break-all">${esc(info.path || '')}</div></div>
+      </div>
+      <div class="row wrap mt12" style="gap:6px;align-items:center"><span class="small muted">本地 Whisper 识别模型：</span>${models}</div>
+      <div class="row wrap mt8" style="gap:6px;align-items:center"><span class="small muted">音色学习模块：</span><span class="badge ${zp.ready ? 'badge-green' : 'badge-orange'}" title="${esc(zp.note || '')}">${esc(zp.name || 'ZipVoice 音色克隆')}${zp.ready ? ' · 已就绪（' + esc(zp.size_mb || 0) + ' MB）' : ' · 未就绪'}</span></div>
+      <div class="row wrap mt8" style="gap:6px;align-items:center"><span class="small muted">多角色自动配音：</span><span class="badge ${multi.ready ? 'badge-green' : 'badge-orange'}" title="${esc(multi.note || '')}">${multi.ready ? '人声分离 + 说话人识别 + 分角色克隆 · 已就绪' : '模型未就绪' + (multi.missing && multi.missing.length ? '（缺少 ' + esc(multi.missing.join('、')) + '）' : '')}</span></div>
+      <div class="small muted mt8">翻译通道只提供 Google / Microsoft 免费机器翻译（不调用大模型）；配音可选「多角色自动配音」（自动分离背景音、识别说话人、按每个角色克隆原音色并混回背景音，支持中/英文），也可提前学习单人音色用于指定配音，或用 Edge-TTS 在线语音 / 不配音。首次使用某个识别模型时会自动下载到本地。</div>
+      <div class="small mt8" id="vt-test-result" style="color:var(--muted)"></div>`;
+  }
+
+  function vtJobCard(j) {
+    const o = j.options || {};
+    const active = ['queued', 'running'].includes(j.status);
+    const stBadge = VT_STATUS_BADGE[j.status] || 'badge-dim';
+    const info = state.videoInfo || {};
+    const langName = (code) => (info.languages || []).find((x) => x.code === code)?.name || code;
+    const trName = (v) => (info.translators || []).find((x) => Number(x.value) === Number(v))?.name || `通道 ${v}`;
+    const subName = (v) => (info.subtitle_types || []).find((x) => Number(x.value) === Number(v))?.name || `方式 ${v}`;
+    const voiceName = (v) => (info.voices || []).find((x) => x.value === v)?.name || v;
+    const files = j.result_files || [];
+    const videos = files.filter((f) => f.kind === 'video');
+    const audios = files.filter((f) => f.kind === 'audio');
+    const others = files.filter((f) => !['video', 'audio'].includes(f.kind));
+    const mainVideo = videos[0];
+    let media = '';
+    if (mainVideo) {
+      const url = vtMediaUrl(j.id, mainVideo.rel);
+      media += `<div class="mt12"><video class="vt-video" controls playsinline preload="metadata" src="${url}"></video></div>`;
+    } else if (audios.length) {
+      media += `<div class="mt12"><audio controls preload="metadata" style="width:100%" src="${vtMediaUrl(j.id, audios[0].rel)}"></audio></div>`;
+    }
+    const fileLinks = files.map((f) => {
+      const url = vtMediaUrl(j.id, f.rel);
+      const tag = f.kind === 'video' ? '视频' : f.kind === 'audio' ? '音频' : f.kind === 'subtitle' ? '字幕' : '文件';
+      return `<a class="btn btn-sm" href="${url}" download="${esc(f.name)}" target="_blank" rel="noopener">下载${tag} · ${esc(f.name)}（${fmtBytes(f.size)}）</a>`;
+    }).join(' ');
+    const logsTail = (j.logs_tail || []).join('\n');
+    const speakers = j.speakers || [];
+    const spkHtml = speakers.length ? `<div class="mt8"><div class="small muted">自动识别到 ${j.speaker_count || speakers.length} 个角色，已分别从原视频学习音色并按角色配音、混回背景音：</div><div class="row wrap mt8" style="gap:6px">${speakers.map((s) => `<div class="meta-box" style="min-width:200px;flex:1"><div class="k">${esc(s.name || s.speaker)} · ${esc(s.line_count || 0)} 句对白${s.reference_text ? '' : ' · 未截到参考音频'}</div><div class="v small" style="font-weight:400">${esc(s.reference_text || '')}</div>${s.reference_wav ? `<audio controls preload="none" src="${vtMediaUrl(j.id, s.reference_wav)}" style="height:28px;max-width:240px;margin-top:4px"></audio>` : ''}</div>`).join('')}</div></div>` : '';
+    return `<div class="card card-pad-sm vt-job">
+      <div class="row-between wrap" style="gap:8px">
+        <div class="row" style="min-width:0;gap:8px"><b class="ellipsis" style="font-size:14px">${esc(j.filename)}</b>${active ? '<span class="status-dot running"></span>' : ''}</div>
+        <span class="badge ${stBadge}">${esc(VT_STATUS[j.status] || j.status)}</span>
+      </div>
+      <div class="small muted mt8">${esc(j.stage || '')} ${j.error ? '· <span style="color:#ff9aaa">' + esc(j.error) + '</span>' : ''}</div>
+      ${j.note ? `<div class="small mt8" style="color:#ffcc66">${esc(j.note)}</div>` : ''}
+      <div class="progress ${j.status === 'done' ? 'done' : j.status === 'failed' ? 'failed' : ''}"><i style="width:${Math.max(2, j.progress || 0)}%"></i></div>
+      <div class="row wrap tiny dim mt8" style="gap:10px">
+        <span>${esc(langName(o.source_lang))} → ${esc(langName(o.target_lang))}</span>
+        <span>模型 ${esc(o.model_name || '')}</span>
+        <span>${esc(trName(o.translate_type))}</span>
+        <span>${esc(subName(o.subtitle_type))}</span>
+        <span>配音：${esc(voiceName(o.voice_role))}</span>
+        ${o.clip_only ? '<span>仅剪辑导出</span>' : ''}
+        ${(o.trim_start > 0 || o.trim_end > 0) ? `<span>剪辑 ${o.trim_start || 0}s → ${o.trim_end > 0 ? o.trim_end + 's' : '结尾'}</span>` : ''}
+        <span>${fmtTime(j.created_at)}</span>
+        <span style="flex:1"></span><span>${j.progress ?? 0}%</span>
+      </div>
+      ${spkHtml}
+      ${media}
+      ${fileLinks ? `<div class="row wrap mt12" style="gap:6px">${fileLinks}</div>` : ''}
+      ${logsTail && active ? `<pre class="vt-log-tail">${esc(logsTail)}</pre>` : ''}
+      <div class="row wrap mt12" style="gap:6px">
+        <button class="btn btn-sm" data-action="vt-logs" data-id="${esc(j.id)}">查看完整日志</button>
+        ${active ? `<button class="btn btn-sm btn-danger" data-action="vt-cancel" data-id="${esc(j.id)}">取消任务</button>` : ''}
+        <button class="btn btn-sm" data-action="reveal" data-path="${esc(j.output_dir || '')}">打开所在位置</button>
+        ${active ? '' : `<button class="btn btn-sm btn-ghost" data-action="vt-delete" data-id="${esc(j.id)}">删除记录</button>`}
+      </div>
+    </div>`;
+  }
+
+  function vtJobsHtml() {
+    const jobs = state.videoJobs || [];
+    if (!jobs.length) return `<div class="empty"><div class="big">还没有剪辑 / 翻译任务</div><div class="small">在上方选择视频，填好剪辑时间（可选）和配音音色，点击「开始剪辑并翻译」即可。</div></div>`;
+    return jobs.map(vtJobCard).join('');
+  }
+
+  async function refreshVideoJobs(alsoInfo = false) {
+    const data = await api('/api/video/jobs?limit=50');
+    state.videoJobs = data.jobs || [];
+    const box = $('#vt-jobs');
+    if (box) box.innerHTML = vtJobsHtml();
+    const cnt = $('#vt-job-count');
+    if (cnt) cnt.textContent = `${state.videoJobs.length} 个`;
+    if (alsoInfo) {
+      const info = await api('/api/video/info');
+      state.videoInfo = info;
+      const card = $('#vt-engine-card');
+      if (card) card.innerHTML = vtEngineHtml(info);
+    }
+  }
+
+  function vtUpdateFileName() {
+    const input = $('#vt-file');
+    const label = $('#vt-file-name');
+    if (!label) return;
+    const f = input && input.files && input.files[0];
+    label.textContent = f ? `${f.name} · ${fmtBytes(f.size)}` : '支持 MP4 / MOV / MKV / AVI / WEBM / MP3 / WAV 等常见视频音频';
+  }
+
+  function vtBindDrop() {
+    const drop = $('#vt-drop');
+    if (!drop) return;
+    const stop = (e) => { e.preventDefault(); e.stopPropagation(); };
+    ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { stop(e); drop.classList.add('drag'); }));
+    ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { stop(e); drop.classList.remove('drag'); }));
+    drop.addEventListener('drop', (e) => {
+      const files = e.dataTransfer && e.dataTransfer.files;
+      if (!files || !files.length) return;
+      const input = $('#vt-file');
+      try {
+        const dt = new DataTransfer();
+        dt.items.add(files[0]);
+        input.files = dt.files;
+        vtUpdateFileName();
+      } catch (err) { toast('当前浏览器不支持拖放赋值，请点击选择文件', 'err'); }
+    });
+  }
+
+  async function renderVideoTrans(container) {
+    const [info, jobsData] = await Promise.all([api('/api/video/info'), api('/api/video/jobs?limit=50')]);
+    state.videoInfo = info;
+    state.videoJobs = jobsData.jobs || [];
+    container.innerHTML = `
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">视频剪辑与翻译 <small>剪辑片段 · 音色学习 · 自动多角色配音 · 背景音保留</small></h1>
+          <p class="page-sub">同一个工作区完成：选视频（可填开始/结束秒数剪辑）→ 从当前视频学习单人音色，或直接选「多角色自动配音」：系统自动提取音频、分离人声与背景音、识别多个说话人、为每个角色学习独立音色并按其角色翻译配音，最后混回背景音合成成片；也可以只导出剪辑片段。翻译走免费机器翻译，不调用大模型。</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-sm" data-action="vt-refresh-info">刷新引擎状态</button>
+          <button class="btn btn-sm btn-primary" data-action="go" data-view="tasks">查看采集任务</button>
+        </div>
+      </div>
+      <div class="card card-pad mb12" id="vt-engine-card">${vtEngineHtml(info)}</div>
+      <div class="card card-pad mb12" id="vt-voice-learn">
+        <div class="row-between wrap" style="gap:8px">
+          <div>
+            <div class="section-title" style="margin:0">① 选视频 → ② 剪辑片段 → ③ 学习音色 / 翻译配音</div>
+          </div>
+          <span class="badge ${info.voice_modules?.zipvoice?.ready ? 'badge-green' : 'badge-orange'}">${info.voice_modules?.zipvoice?.ready ? '音色模块已就绪' : '音色模块未就绪'}</span>
+        </div>
+        <div class="form-grid mt12">
+          <div class="form-row">
+            <label class="input-label">① 选择视频 / 音频文件（剪辑、音色学习、翻译共用这个文件）</label>
+            <label class="vt-drop" id="vt-drop">
+              <input type="file" id="vt-file" accept="video/*,audio/*" hidden>
+              <span class="vt-drop-title">点击选择文件，或把视频 / 音频拖到这里</span>
+              <span class="small muted" id="vt-file-name">支持 MP4 / MOV / MKV / AVI / WEBM / MP3 / WAV 等常见视频音频</span>
+            </label>
+          </div>
+          <div class="form-row">
+            <label class="input-label">或填写本机文件完整路径（不复制文件，直接读取）</label>
+            <input class="input" id="vt-local-path" placeholder="例如 D:\\videos\\test.mp4" autocomplete="off">
+            <div class="form-hint">两处都填时优先使用上传的文件；仅本机路径时无需上传，剪辑和音色学习都直接读这个文件。</div>
+          </div>
+        </div>
+
+        <div class="mt12" style="border-top:1px solid var(--line);padding-top:10px">
+          <div class="section-title" style="margin:0 0 8px">② 剪辑片段 <small>可选：填开始/结束秒数；留空则处理整段；只剪辑不翻译时勾选下面选项</small></div>
+          <div class="vt-opts-grid">
+            <div class="form-row"><label class="input-label">开始时间（秒）</label><input class="input" id="vt-trim-start" type="number" min="0" step="0.1" placeholder="0" autocomplete="off"></div>
+            <div class="form-row"><label class="input-label">结束时间（秒，留空=到结尾）</label><input class="input" id="vt-trim-end" type="number" min="0" step="0.1" placeholder="例如 30" autocomplete="off"></div>
+            <div class="form-row"><label class="input-label">只导出剪辑片段（不翻译）</label><label class="row" style="gap:8px;align-items:center;height:36px"><input type="checkbox" id="vt-clip-only"><span class="small">只剪辑并导出片段，不识别语音/不翻译/不配音</span></label></div>
+          </div>
+          <div class="form-hint">示例：开始 5、结束 25 → 剪出第 5 秒到第 25 秒；开始 5、结束留空 → 从第 5 秒剪到结尾。不填时间则直接使用整段视频进入翻译。</div>
+        </div>
+
+        <div class="mt12" style="border-top:1px solid var(--line);padding-top:10px">
+          <div class="section-title" style="margin:0 0 8px">③ 音色学习（可选） <small>手动学习单个音色：ZipVoice 本地克隆，直接从上面的当前视频（从开始时间起截 10 秒）学习说话人音色，学完自动设为配音音色；要多说话人自动分角色，请在 ④ 选「多角色自动配音」</small></div>
+          <div class="vt-opts-grid">
+            <div class="form-row"><label class="input-label">音色名称</label><input class="input" id="vp-name" placeholder="例如 当前视频说话人" maxlength="40" autocomplete="off"></div>
+            <div class="form-row"><label class="input-label">可选：另传 3–10 秒人声样本</label><input type="file" class="input" id="vp-file" accept="audio/*,video/*"><div class="form-hint">不选则直接用上面「① 选择的视频/本机路径」提取人声</div></div>
+            <div class="form-row"><label class="input-label">参考文字（可选，不填自动识别）</label><input class="input" id="vp-text" placeholder="留空则用本地 Whisper 自动转写" autocomplete="off"></div>
+            <div class="form-row"><label class="input-label">语言</label><select class="input" id="vp-lang"><option value="auto">自动检测</option><option value="zh">中文</option><option value="en">英文</option></select></div>
+          </div>
+          <div class="row wrap mt12" style="gap:10px;align-items:center">
+            <button class="btn btn-primary" id="vp-learn-btn" data-action="vt-voice-learn">从当前视频学习音色</button>
+            <span class="small muted">学习完成后会自动切换到「已学习音色」并用于下面的翻译配音；如果不手动学习，直接在上方配音音色里选「多角色自动配音」，系统会自动按说话人角色分流、学习音色并配音。</span>
+          </div>
+          <div id="vp-list" class="mt12">${voiceProfileListHtml(info)}</div>
+        </div>
+
+        <div class="mt12" style="border-top:1px solid var(--line);padding-top:10px">
+          <div class="section-title" style="margin:0 0 8px">④ 翻译与配音设置 <small>只剪辑不翻译时下面设置会被忽略</small></div>
+          <div class="vt-opts-grid">
+            <div class="form-row"><label class="input-label">源语言（视频里的语言）</label><select class="input" id="vt-source">${vtOptionHtml(info.languages, 'en')}</select></div>
+            <div class="form-row"><label class="input-label">目标语言（翻译成）</label><select class="input" id="vt-target">${vtOptionHtml(info.languages, 'zh-cn')}</select></div>
+            <div class="form-row"><label class="input-label">语音识别模型（本地 faster-whisper）</label><select class="input" id="vt-model">${vtOptionHtml(info.models, 'tiny')}</select></div>
+            <div class="form-row"><label class="input-label">翻译通道（免费机器翻译，不调用大模型）</label><select class="input" id="vt-translator">${vtOptionHtml(info.translators, 0)}</select></div>
+            <div class="form-row"><label class="input-label">配音音色（默认多角色自动配音）</label><select class="input" id="vt-voice">${vtOptionHtml(info.voices, '__clone__')}</select><div class="form-hint"><b>默认已选「多角色自动配音」</b>：上传视频后自动分离背景音/人声 → 自动识别不同说话人 → 每个角色学习各自音色 → 用中文克隆语音配音并混回背景音。若手动改成「不配音」，成片只会翻译字幕、保留原视频英文声音。多角色模式支持中/英文源语言与中文/英文目标语言。</div></div>
+            <div class="form-row"><label class="input-label">字幕嵌入方式</label><select class="input" id="vt-subtitle">${vtOptionHtml(info.subtitle_types, 1)}</select></div>
+          </div>
+          <div class="row wrap mt12" style="gap:10px;align-items:center">
+            <button class="btn btn-primary" id="vt-submit" data-action="vt-start">开始剪辑并翻译</button>
+            <span class="small muted">任务后台排队执行（同一时间 1 个，避免占满 CPU）；完成后下方可播放成片、下载视频和字幕；勾选「只导出剪辑片段」则只输出剪辑后的视频。</span>
+          </div>
+        </div>
+      </div>
+      <div class="row-between wrap" style="gap:8px;margin:16px 0 8px">
+        <div class="section-title" style="margin:0">剪辑 / 翻译任务 <span class="count" id="vt-job-count">${state.videoJobs.length} 个</span></div>
+        <button class="btn btn-sm" data-action="vt-refresh-jobs">刷新任务列表</button>
+      </div>
+      <div id="vt-jobs" class="vt-jobs">${vtJobsHtml()}</div>
+    `;
+    vtBindDrop();
+  }
+
+  async function startVoiceLearn() {
+    const sampleFile = $('#vp-file') && $('#vp-file').files && $('#vp-file').files[0];
+    const mainFile = $('#vt-file') && $('#vt-file').files && $('#vt-file').files[0];
+    const localPath = ($('#vt-local-path')?.value || '').trim();
+    const file = sampleFile || mainFile;
+    if (!file && !localPath) {
+      toast('请先在「① 选择视频」里选择视频/填写本机路径，或另传一段人声样本', 'err');
+      return;
+    }
+    const trimStart = Math.max(0, parseFloat($('#vt-trim-start')?.value || '0') || 0);
+    const useStart = sampleFile ? 0 : trimStart;
+    const fallbackName = (sampleFile || mainFile) ? (sampleFile || mainFile).name.replace(/\.[^.]+$/, '') : localPath.split(/[\\/]/).pop().replace(/\.[^.]+$/, '');
+    const name = ($('#vp-name')?.value || '').trim() || fallbackName || '当前视频音色';
+    const sampleText = ($('#vp-text')?.value || '').trim();
+    const language = $('#vp-lang')?.value || 'auto';
+    const btn = $('#vp-learn-btn');
+    const oldText = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = '正在从人声学习音色…'; }
+    try {
+      let data = null;
+      if (file) {
+        const qs = new URLSearchParams({
+          filename: file.name, name, sample_text: sampleText, language, start_sec: String(useStart),
+        });
+        const res = await fetch(`/api/voice-profiles/learn?${qs.toString()}`, {
+          method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file,
+        });
+        try { data = await res.json(); } catch (e) { /* ignore */ }
+        if (!res.ok) throw new Error((data && (data.detail || data.error)) || `学习失败 (${res.status})`);
+      } else {
+        data = await api('/api/voice-profiles/learn-local', {
+          method: 'POST', body: { path: localPath, name, sample_text: sampleText, language, start_sec: useStart },
+        });
+      }
+      const p = (data && data.profile) || {};
+      await refreshVideoJobs(true);
+      vtSyncVoiceUi();
+      const sel = $('#vt-voice');
+      if (sel && p.id && [...sel.options].some((o) => o.value === `__vp__:${p.id}`)) {
+        sel.value = `__vp__:${p.id}`;
+      }
+      toast(`音色「${p.name || name}」学习完成，已自动设为当前配音音色`, 'ok');
+      const n = $('#vp-name'); if (n) n.value = '';
+      const t = $('#vp-text'); if (t) t.value = '';
+      const f = $('#vp-file'); if (f) f.value = '';
+    } catch (err) {
+      toast(err.message || String(err), 'err');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = oldText || '从当前视频学习音色'; }
+    }
+  }
+
+  async function startVideoTrans() {
+    const fileInput = $('#vt-file');
+    const file = fileInput && fileInput.files && fileInput.files[0];
+    const localPath = ($('#vt-local-path')?.value || '').trim();
+    if (!file && !localPath) { toast('请选择视频文件，或填写本机文件完整路径', 'err'); return; }
+    const clipOnly = !!$('#vt-clip-only')?.checked;
+    const trimStart = Math.max(0, parseFloat($('#vt-trim-start')?.value || '0') || 0);
+    const trimEnd = Math.max(0, parseFloat($('#vt-trim-end')?.value || '0') || 0);
+    if (trimEnd > 0 && trimEnd <= trimStart) { toast('剪辑结束时间必须大于开始时间', 'err'); return; }
+    if (clipOnly && trimStart <= 0 && trimEnd <= 0) { toast('只导出剪辑片段时，请填写开始或结束时间', 'err'); return; }
+    const opts = {
+      source_lang: $('#vt-source')?.value || 'en',
+      target_lang: $('#vt-target')?.value || 'zh-cn',
+      model_name: $('#vt-model')?.value || 'tiny',
+      translate_type: $('#vt-translator')?.value || '0',
+      voice_role: $('#vt-voice')?.value || '__clone__',
+      subtitle_type: $('#vt-subtitle')?.value || '1',
+      trim_start: trimStart,
+      trim_end: trimEnd,
+      clip_only: clipOnly ? 1 : 0,
+    };
+    if (!clipOnly && opts.source_lang === opts.target_lang) { toast('源语言和目标语言不能相同', 'err'); return; }
+    const btn = $('#vt-submit');
+    const oldText = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = file ? '正在上传并提交…' : '正在提交…'; }
+    try {
+      if (file) {
+        const qs = new URLSearchParams({
+          filename: file.name, source_lang: opts.source_lang, target_lang: opts.target_lang,
+          model_name: opts.model_name, translate_type: opts.translate_type,
+          voice_role: opts.voice_role, subtitle_type: opts.subtitle_type,
+          trim_start: String(opts.trim_start), trim_end: String(opts.trim_end), clip_only: String(opts.clip_only),
+        });
+        const res = await fetch(`/api/video/run?${qs.toString()}`, {
+          method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file,
+        });
+        let data = null;
+        try { data = await res.json(); } catch (e) { /* ignore */ }
+        if (!res.ok) throw new Error((data && (data.detail || data.error)) || `上传提交失败 (${res.status})`);
+      } else {
+        await api('/api/video/run-local', { method: 'POST', body: { path: localPath, ...opts } });
+      }
+      const hasTrim = opts.trim_start > 0 || opts.trim_end > 0;
+      toast(clipOnly ? '剪辑任务已提交，正在后台导出片段' : (hasTrim ? '剪辑并翻译任务已提交，正在后台执行' : '视频翻译任务已提交，正在后台执行'), 'ok');
+      if (fileInput) fileInput.value = '';
+      vtUpdateFileName();
+      const lp = $('#vt-local-path'); if (lp) lp.value = '';
+      await refreshVideoJobs(true);
+      loadOverview().catch(() => {});
+    } catch (err) {
+      toast(err.message || String(err), 'err');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = oldText || '开始剪辑并翻译'; }
+    }
   }
 
   /* ------------------------------------------------------------------ */
@@ -1576,7 +2153,34 @@
       /* library */
       case 'apply-lib-filter': applyLibFilter(); break;
       case 'reset-lib-filter': go('library', state.params.date ? { date: state.params.date } : {}); break;
+      case 'cleanup-library': {
+        try {
+          const r = await api('/api/library/cleanup', { method: 'POST' });
+          toast(`已移出 ${r.moved_snapshots || 0} 个 ArchiveBox 镜像（${r.moved_snapshot_files || 0} 个程序/资源文件）；剩余内容文件 ${r.remaining_files ?? '—'} 个`, 'ok');
+          await loadOverview();
+          await render({ keepScroll: true, silent: true });
+        } catch (err) { toast(err.message, 'err'); }
+        break;
+      }
+      case 'cleanup-silent-videos': {
+        try {
+          const r = await api('/api/library/cleanup-silent-videos', { method: 'POST' });
+          const mb = ((r.moved_bytes || 0) / 1024 / 1024).toFixed(1);
+          toast(`已移出 ${r.moved_files || 0} 个无声视频（${mb} MB），保留有声视频 ${r.kept_videos || 0} 个；文件在隔离区，没有删除`, 'ok');
+          await loadOverview();
+          await render({ keepScroll: true, silent: true });
+        } catch (err) { toast(err.message, 'err'); }
+        break;
+      }
       case 'preview-file': await previewFile(el.dataset.path); break;
+      case 'ft-select-type': go('filetypes', ftCurrentFilters({ type: el.dataset.type || '' })); break;
+      case 'apply-ft-filter': applyFtFilter(); break;
+      case 'reset-ft-filter': go('filetypes', {}); break;
+      case 'ft-load-more': await loadMoreFileTypes(); break;
+      case 'open-file': {
+        try { await api('/api/open-file', { method: 'POST', body: { path: el.dataset.path } }); toast('已调用本机默认程序打开文件', 'ok'); } catch (err) { toast(err.message, 'err'); }
+        break;
+      }
       case 'translate-topic': {
         const date = el.dataset.date, topic = el.dataset.topic;
         try { const r = await api(`/api/topic/${encodeURIComponent(date)}/${encodeURIComponent(topic)}/translate`, { method: 'POST' }); toast('已创建翻译任务', 'ok'); go('tasks', { task: r.task_id }); } catch (err) { toast(err.message, 'err'); }
@@ -1611,8 +2215,193 @@
       case 'test-translate': await testTranslate(); break;
       case 'test-engine': await testEngine(el.dataset.engine, el); break;
       case 'set-model': { const m = $('#set-model'); if (m) { m.value = el.dataset.model; toast('已填入模型名，点击「保存设置」生效', 'ok'); } break; }
+
+      /* videotrans */
+      case 'vt-start': await startVideoTrans(); break;
+      case 'vt-voice-learn': await startVoiceLearn(); break;
+      case 'vt-voice-use': {
+        const sel = $('#vt-voice');
+        if (sel && [...sel.options].some((o) => o.value === `__vp__:${id}`)) {
+          sel.value = `__vp__:${id}`;
+          toast('已设为当前配音音色', 'ok');
+        } else {
+          toast('请先打开「视频剪辑与翻译」页面', 'err');
+        }
+        break;
+      }
+      case 'vt-voice-preview': {
+        const audioBox = $(`#vp-audio-${id}`);
+        const pbtn = document.querySelector(`[data-action="vt-voice-preview"][data-id="${id}"]`);
+        const oldText = pbtn ? pbtn.textContent : '';
+        if (pbtn) { pbtn.disabled = true; pbtn.textContent = '正在合成…'; }
+        if (audioBox) audioBox.innerHTML = '<div class="small muted">正在本地合成试听（CPU 首次约 1 分钟）…</div>';
+        try {
+          const r = await api(`/api/voice-profiles/${encodeURIComponent(id)}/preview`, { method: 'POST' });
+          if (audioBox) audioBox.innerHTML = `<audio controls autoplay src="${esc(r.url || '')}" style="height:28px;max-width:260px"></audio>`;
+          toast('试听音色已生成', 'ok');
+        } catch (err) {
+          if (audioBox) audioBox.innerHTML = `<div class="small" style="color:#ff9aaa">试听生成失败：${esc(err.message || String(err))}</div>`;
+          toast(err.message || String(err), 'err');
+        } finally {
+          if (pbtn) { pbtn.disabled = false; pbtn.textContent = oldText || '试听音色'; }
+        }
+        break;
+      }
+      case 'vt-voice-delete': {
+        const p = (state.videoInfo?.voice_profiles || []).find((x) => x.id === id);
+        confirmModal('删除已学习音色', `将把音色「${p ? p.name : id}」移入 data/voice_profiles/_trash，不会永久删除；已选它的翻译任务也会回退为不配音。`, '确认删除', async () => {
+          try {
+            await api(`/api/voice-profiles/${encodeURIComponent(id)}`, { method: 'DELETE' });
+            toast('已删除音色', 'ok');
+            await refreshVideoJobs(true);
+            vtSyncVoiceUi();
+          } catch (err) { toast(err.message, 'err'); }
+        });
+        break;
+      }
+      case 'vt-refresh-jobs': await refreshVideoJobs(false); toast('任务列表已刷新', 'ok'); break;
+      case 'vt-refresh-info': await refreshVideoJobs(true); loadOverview().catch(() => {}); toast('引擎状态已刷新', 'ok'); break;
+      case 'vt-test-engine': {
+        const box = $('#vt-test-result');
+        if (box) { box.textContent = '正在检查 pyVideoTrans CLI（约 5–15 秒）…'; box.style.color = 'var(--muted)'; }
+        try {
+          const r = await api('/api/engines/test', { method: 'POST', body: { engine: 'videotrans' } });
+          if (box) { box.textContent = (r.ok ? '✓ 测试通过：' : '✗ 测试失败：') + String(r.detail || ''); box.style.color = r.ok ? 'var(--green)' : 'var(--orange)'; }
+          toast(r.ok ? 'pyVideoTrans 引擎测试通过' : 'pyVideoTrans 引擎测试失败', r.ok ? 'ok' : 'err');
+        } catch (err) {
+          if (box) { box.textContent = '✗ ' + err.message; box.style.color = 'var(--orange)'; }
+          toast(err.message, 'err');
+        }
+        break;
+      }
+      case 'vt-cancel': {
+        try { await api(`/api/video/jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST' }); toast('已请求取消任务', 'ok'); await refreshVideoJobs(false); } catch (err) { toast(err.message, 'err'); }
+        break;
+      }
+      case 'vt-logs': {
+        try {
+          const j = await api(`/api/video/jobs/${encodeURIComponent(id)}`);
+          const logs = (j.logs || []).join('\n') || '（暂无日志）';
+          openModal({
+            title: `运行日志 · ${j.filename}`,
+            body: `<div class="small muted mb8">${esc(j.stage || '')} · ${esc(VT_STATUS[j.status] || j.status)} · ${fmtFull(j.created_at)}</div><div class="log-panel" style="max-height:58vh">${esc(logs)}</div>`,
+            foot: `<button class="btn" data-action="reveal" data-path="${esc(j.output_dir || '')}">打开所在位置</button><button class="btn btn-primary" data-action="close-modal">关闭</button>`,
+            wide: true,
+          });
+        } catch (err) { toast(err.message, 'err'); }
+        break;
+      }
+      case 'vt-delete': {
+        const j = (state.videoJobs || []).find((x) => x.id === id);
+        confirmModal('删除视频翻译记录', `将移除任务「${j ? j.filename : id}」的记录，并把输出文件移入回收目录 data/video_translate/trash（不会永久删除）。`, '确认删除', async () => {
+          try { await api(`/api/video/jobs/${encodeURIComponent(id)}`, { method: 'DELETE' }); toast('已移除任务记录，输出已移入回收目录', 'ok'); await refreshVideoJobs(true); } catch (err) { toast(err.message, 'err'); }
+        });
+        break;
+      }
       default: break;
     }
+  }
+
+  function mdSafeUrl(u) {
+    const v = String(u || '').trim();
+    if (!v) return '';
+    if (/^https?:\/\//i.test(v) || /^(\/|\.\/|\.\.\/|#|mailto:)/i.test(v)) return v;
+    return '';
+  }
+
+  function mdInline(raw) {
+    // 输入为已 HTML 转义的文本，避免任何 XSS；仅恢复有限的安全内联标签
+    const codes = [];
+    let s = String(raw || '').replace(/`([^`\n]+)`/g, (m, c) => {
+      codes.push(c);
+      return `\u0001C${codes.length - 1}\u0001`;
+    });
+    s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+&quot;[^)]*&quot;)?\)/g, (m, alt, url) => {
+      const u = mdSafeUrl(url);
+      return u ? `<img src="${u}" alt="${alt}" loading="lazy">` : alt;
+    });
+    s = s.replace(/\[([^\]]+)\]\(([^)\s]+)(?:\s+&quot;[^)]*&quot;)?\)/g, (m, label, url) => {
+      const u = mdSafeUrl(url);
+      if (!u) return label;
+      return `<a href="${u}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+    });
+    s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+         .replace(/__([^_\n]+)__/g, '<strong>$1</strong>')
+         .replace(/~~([^~\n]+)~~/g, '<del>$1</del>')
+         .replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>')
+         .replace(/(^|[^_])_([^_\n]+)_(?!_)/g, '$1<em>$2</em>');
+    // 还原翻译/原文中保留的安全 HTML 语义标签
+    s = s.replace(/&lt;(\/?)(u|mark|sup|sub|kbd|ins)\s*&gt;/gi, '<$1$2>')
+         .replace(/&lt;br\s*\/?&gt;/gi, '<br>');
+    s = s.replace(/\u0001C(\d+)\u0001/g, (m, n) => `<code>${codes[Number(n)] || ''}</code>`);
+    return s;
+  }
+
+  function renderMarkdown(md) {
+    let src = esc(String(md || '')).replace(/\r\n?/g, '\n');
+    const blocks = [];
+    src = src.replace(/^(?:```|~~~)[^\n]*\n([\s\S]*?)^(?:```|~~~)[ \t]*$/gm, (m, code) => {
+      blocks.push(`<pre class="md-code"><code>${code.replace(/\n$/, '')}</code></pre>`);
+      return `\u0000B${blocks.length - 1}\u0000`;
+    });
+    const lines = src.split('\n');
+    const isTableSep = (x) => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/.test(x || '');
+    const isBlockStart = (ln, next) => {
+      const t = ln.trim();
+      return !t || /^\u0000B\d+\u0000$/.test(t) || /^#{1,6}\s+/.test(t) || /^(&gt;\s?)+/.test(t)
+        || /^([-*_])(\s*[-*_]){2,}\s*$/.test(t) || /^([-*+]|\d+[.)])\s+/.test(t)
+        || (ln.includes('|') && isTableSep(next));
+    };
+    let out = '', i = 0;
+    while (i < lines.length) {
+      const ln = lines[i], t = ln.trim();
+      if (!t) { i++; continue; }
+      let bm = t.match(/^\u0000B(\d+)\u0000$/);
+      if (bm) { out += blocks[Number(bm[1])] || ''; i++; continue; }
+      let hm = ln.match(/^\s{0,3}(#{1,6})\s+(.*?)(?:\s+#+\s*)?$/);
+      if (hm) { const lv = hm[1].length; out += `<h${lv}>${mdInline(hm[2])}</h${lv}>`; i++; continue; }
+      if (/^([-*_])(\s*[-*_]){2,}\s*$/.test(t)) { out += '<hr>'; i++; continue; }
+      if (/^(&gt;\s?)+/.test(t)) {
+        const q = [];
+        while (i < lines.length && /^\s*(&gt;\s?)+/.test(lines[i])) { q.push(mdInline(lines[i].replace(/^\s*(?:&gt;\s?)+/, ''))); i++; }
+        out += `<blockquote><p>${q.join('<br>')}</p></blockquote>`;
+        continue;
+      }
+      // GFM 表格
+      if (ln.includes('|') && isTableSep(lines[i + 1])) {
+        const splitRow = (r) => r.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+        const head = splitRow(ln);
+        i += 2;
+        const rows = [];
+        while (i < lines.length && lines[i].trim() && lines[i].includes('|')) { rows.push(splitRow(lines[i])); i++; }
+        out += '<div class="md-table-wrap"><table><thead><tr>' + head.map((c) => `<th>${mdInline(c)}</th>`).join('') + '</tr></thead><tbody>'
+          + rows.map((r) => '<tr>' + head.map((_, k) => `<td>${mdInline(r[k] || '')}</td>`).join('') + '</tr>').join('') + '</tbody></table></div>';
+        continue;
+      }
+      // 有序 / 无序列表
+      let lm = ln.match(/^\s*([-*+]|\d+[.)])\s+(.*)$/);
+      if (lm) {
+        const ordered = /\d/.test(lm[1]);
+        const items = [];
+        while (i < lines.length) {
+          const mm = lines[i].match(/^\s*([-*+]|\d+[.)])\s+(.*)$/);
+          if (!mm || /\d/.test(mm[1]) !== ordered) break;
+          let item = mm[2];
+          const cb = item.match(/^\[([ xX])\]\s+(.*)$/);
+          const prefix = cb ? `<input type="checkbox" disabled ${cb[1].toLowerCase() === 'x' ? 'checked' : ''}> ` : '';
+          items.push(`<li>${prefix}${mdInline(cb ? cb[2] : item)}</li>`);
+          i++;
+        }
+        out += ordered ? `<ol>${items.join('')}</ol>` : `<ul>${items.join('')}</ul>`;
+        continue;
+      }
+      // 段落：合并到空行或下一个块
+      const para = [mdInline(ln)];
+      i++;
+      while (i < lines.length && !isBlockStart(lines[i], lines[i + 1])) { para.push(mdInline(lines[i])); i++; }
+      out += `<p>${para.join('<br>')}</p>`;
+    }
+    return out;
   }
 
   async function previewFile(path) {
@@ -1623,11 +2412,24 @@
     try {
       const f = await api('/api/file?path=' + encodeURIComponent(path));
       let body = '';
-      if (f.kind === 'text') body = `<div class="small muted mb8">${esc(path)} · ${fmtBytes(f.size)}${f.truncated ? ' · 文件较大，仅显示前 200KB' : ''}</div><pre class="preview-text">${esc(f.content)}</pre>`;
+      const lowName = String(f.name || path).toLowerCase();
+      if (f.kind === 'text') {
+        const meta = `<div class="small muted mb8">${esc(path)} · ${fmtBytes(f.size)}${f.truncated ? ' · 文件较大，仅显示前 200KB' : ''}</div>`;
+        if (/\.(md|markdown)$/.test(lowName)) {
+          body = meta + `<div class="preview-rich md-body">${renderMarkdown(f.content)}</div>` +
+            `<details class="md-raw"><summary>查看 Markdown 原文（保留格式标记）</summary><pre class="preview-text">${esc(f.content)}</pre></details>`;
+        } else if (/\.html?$/.test(lowName)) {
+          body = meta + `<div class="small muted mb8">按原页面样式渲染（脚本已禁用，安全预览）；可点右上角下载或打开原始页面</div>` +
+            `<iframe class="preview-frame" sandbox="allow-same-origin" referrerpolicy="no-referrer" src="${esc(f.raw_url)}" title="HTML 富文本预览"></iframe>`;
+        } else {
+          body = meta + `<pre class="preview-text">${esc(f.content)}</pre>`;
+        }
+      }
       else if (f.kind === 'image') body = `<div class="small muted mb8">${esc(path)} · ${fmtBytes(f.size)}</div><img class="preview-img" alt="${esc(f.name)}" src="${esc(f.raw_url)}">`;
       else if (f.kind === 'pdf') body = `<div class="small muted mb8">${esc(path)} · ${fmtBytes(f.size)}</div><iframe class="preview-frame" src="${esc(f.raw_url)}" title="PDF 预览"></iframe>`;
       else if (f.kind === 'video') body = `<div class="small muted mb8">${esc(path)} · ${fmtBytes(f.size)}</div><video class="preview-media" controls src="${esc(f.raw_url)}"></video>`;
       else if (f.kind === 'audio') body = `<div class="small muted mb8">${esc(path)} · ${fmtBytes(f.size)}</div><audio style="width:100%" controls src="${esc(f.raw_url)}"></audio>`;
+      else if (f.kind === 'word') body = `<div class="empty"><div class="big">${esc(f.name)}</div><div class="small mb12">${fmtBytes(f.size)} · Word 文档（标题、字体字号颜色、对齐、列表、引用、表格、图片等按原页面版式还原）</div><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn btn-primary" data-action="open-file" data-path="${esc(path)}">用本机 Word 打开</button><a class="btn" href="${esc(f.raw_url)}&download=1" target="_blank" rel="noopener">下载 Word 文件</a></div></div>`;
       else body = `<div class="empty"><div class="big">${esc(f.name)}</div><div class="small mb12">${fmtBytes(f.size)} · 该文件类型暂不支持内嵌预览，可下载后用本机程序打开</div><a class="btn btn-primary" href="${esc(f.raw_url)}&download=1" target="_blank" rel="noopener">下载文件</a></div>`;
       $('#modal-body').innerHTML = body;
     } catch (e) {
@@ -1649,6 +2451,7 @@
   });
 
   document.addEventListener('change', async (e) => {
+    if (e.target && e.target.id === 'vt-file') { vtUpdateFileName(); return; }
     const el = e.target.closest('[data-change]');
     if (!el) return;
     const kind = el.dataset.change;
@@ -1681,6 +2484,8 @@
         if (box) box.innerHTML = scheduleTargetsHtml(el.value, state.modalTargetIds);
       } else if (kind === 'apply-lib-filter') {
         applyLibFilter();
+      } else if (kind === 'apply-ft-filter') {
+        applyFtFilter();
       }
     } catch (err) { toast(err.message, 'err'); await render({ keepScroll: true, silent: true }); }
   });
@@ -1699,6 +2504,7 @@
     } else if (t && t.dataset && t.dataset.enter) {
       e.preventDefault();
       if (t.dataset.enter === 'apply-lib-filter') applyLibFilter();
+      else if (t.dataset.enter === 'apply-ft-filter') applyFtFilter();
     }
   });
 
@@ -1716,6 +2522,10 @@
       if (state.view === 'tasks') {
         const running = (state.tasks || []).some((t) => ['queued', 'running'].includes(t.status));
         if (running && $('#modal-mask').hidden) await render({ keepScroll: true, silent: true });
+      } else if (state.view === 'videotrans') {
+        const active = (state.videoJobs || []).some((j) => ['queued', 'running'].includes(j.status));
+        const playing = $$('#vt-jobs video, #vt-jobs audio').some((v) => !v.paused && !v.ended);
+        if (active && !playing && $('#modal-mask').hidden && pollTick % 1 === 0) await refreshVideoJobs(false);
       } else if (state.view === 'computer' && pollTick % 4 === 0 && $('#modal-mask').hidden) {
         await render({ keepScroll: true, silent: true });
       }

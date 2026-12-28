@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import os
 import re
 import shutil
+import subprocess
 import time
 from pathlib import Path
 from urllib.parse import urlparse
@@ -282,6 +284,116 @@ def _friendly_ytdlp_error(msg: str) -> str:
     return "yt-dlp 失败: " + raw[:180]
 
 
+def _media_tool(name: str) -> str:
+    """定位 ffmpeg / ffprobe（系统 PATH 或 imageio-ffmpeg 附带目录）。"""
+    p = shutil.which(name)
+    if p:
+        return p
+    try:
+        import imageio_ffmpeg  # type: ignore
+        ff = Path(imageio_ffmpeg.get_ffmpeg_exe())
+        cand = ff.parent / (name + (".exe" if os.name == "nt" else ""))
+        if cand.exists():
+            return str(cand)
+        if name == "ffmpeg" and ff.exists():
+            return str(ff)
+    except Exception:
+        pass
+    return ""
+
+
+def probe_video_audio(path: Path | str) -> dict:
+    """检测视频是否包含音轨以及音轨是否真的有声（不是完全静音）。
+
+    返回: {"ok": True/False, "has_audio": bool, "audible": bool, "mean_db": float|None,
+           "max_db": float|None, "reason": str, "unknown": bool}
+    """
+    p = Path(path)
+    out = {"ok": False, "has_audio": False, "audible": False, "mean_db": None, "max_db": None, "reason": "", "unknown": False}
+    if not p.is_file():
+        out["reason"] = "文件不存在"
+        return out
+    ffprobe = _media_tool("ffprobe")
+    if not ffprobe:
+        out.update({"ok": True, "has_audio": True, "audible": True, "unknown": True, "reason": "未找到 ffprobe，跳过音轨检测"})
+        return out
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+    try:
+        pr = subprocess.run(
+            [ffprobe, "-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_type", "-of", "csv=p=0", str(p)],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=25, creationflags=flags,
+        )
+    except Exception as e:  # noqa: BLE001
+        out.update({"ok": True, "has_audio": True, "audible": True, "unknown": True, "reason": f"ffprobe 失败: {str(e)[:80]}"})
+        return out
+    if "audio" not in (pr.stdout or "").lower():
+        out["reason"] = "没有音轨"
+        return out
+    out["has_audio"] = True
+    ffmpeg = _media_tool("ffmpeg")
+    if not ffmpeg:
+        out.update({"ok": True, "audible": True, "unknown": True, "reason": "未找到 ffmpeg，无法检测响度"})
+        return out
+    try:
+        vr = subprocess.run(
+            [ffmpeg, "-hide_banner", "-nostats", "-i", str(p), "-vn", "-af", "volumedetect", "-f", "null", "-"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90, creationflags=flags,
+        )
+        text = (vr.stderr or "") + "\n" + (vr.stdout or "")
+    except Exception as e:  # noqa: BLE001
+        out.update({"ok": True, "audible": True, "unknown": True, "reason": f"ffmpeg 检测失败: {str(e)[:80]}"})
+        return out
+    mm = re.search(r"mean_volume:\s*(-?[\d.]+)\s*dB", text)
+    mx = re.search(r"max_volume:\s*(-?[\d.]+)\s*dB", text)
+    if mm:
+        try:
+            out["mean_db"] = float(mm.group(1))
+        except Exception:
+            pass
+    if mx:
+        try:
+            out["max_db"] = float(mx.group(1))
+        except Exception:
+            pass
+    if out["max_db"] is None and out["mean_db"] is None:
+        out.update({"ok": True, "audible": True, "unknown": True, "reason": "未解析到音量信息"})
+        return out
+    # 最大音量低于 -55 dB（或平均低于 -60 dB）视为完全静音
+    max_db = out["max_db"] if out["max_db"] is not None else out["mean_db"]
+    mean_db = out["mean_db"] if out["mean_db"] is not None else out["max_db"]
+    if max_db <= -55.0 or mean_db <= -60.0:
+        out["audible"] = False
+        out["ok"] = False
+        out["reason"] = "音轨完全静音"
+        return out
+    out["audible"] = True
+    out["ok"] = True
+    return out
+
+
+def _reject_silent_video(path: Path, kind: str) -> dict | None:
+    """视频下载完成后校验音轨；无声视频删除文件并返回跳过结果。"""
+    if kind != "视频":
+        return None
+    info = probe_video_audio(path)
+    if info.get("unknown"):
+        return None
+    if info.get("audible"):
+        return None
+    reason = "没有音轨" if not info.get("has_audio") else "音轨完全静音"
+    try:
+        path.unlink(missing_ok=True)
+    except Exception:
+        pass
+    return {
+        "ok": False,
+        "skipped": True,
+        "name": path.name,
+        "error": f"视频没有声音（{reason}），已跳过下载",
+        "engine": "audio-check",
+    }
+
+
 def _ytdlp_options(dest_dir: Path, kind: str, referer: str, max_mb: int, timeout: int) -> dict:
     opts = {
         "outtmpl": {"default": str(dest_dir / "%(title).80s [%(id)s].%(ext)s")},
@@ -301,14 +413,18 @@ def _ytdlp_options(dest_dir: Path, kind: str, referer: str, max_mb: int, timeout
             "Referer": referer or "",
             "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
         },
-        "format": "bestaudio/best" if kind == "音频" else "bv*+ba/b",
+        "format": "bestaudio/best" if kind == "音频" else "bv*[height<=720]+ba/b[height<=720]/bv*+ba/b",
         "overwrites": False,
     }
     try:
-        import imageio_ffmpeg  # type: ignore
-        ff = imageio_ffmpeg.get_ffmpeg_exe()
-        if ff and Path(ff).exists():
-            opts["ffmpeg_location"] = str(Path(ff).parent)
+        ff = _media_tool("ffmpeg")
+        if ff:
+            opts["ffmpeg_location"] = ff
+        else:
+            import imageio_ffmpeg  # type: ignore
+            ff2 = imageio_ffmpeg.get_ffmpeg_exe()
+            if ff2 and Path(ff2).exists():
+                opts["ffmpeg_location"] = str(Path(ff2).parent)
     except Exception:
         pass
     try:
@@ -410,11 +526,22 @@ def download_attachment(url: str, dest_dir: Path, kind: str, referer: str, max_m
     dest_dir = Path(dest_dir)
     dest_dir.mkdir(parents=True, exist_ok=True)
 
-    ytdlp_first = ext in MANIFEST_EXTS or (kind in ("视频", "音频") and ext not in DIRECT_MEDIA_EXTS)
+    low_url = (url or "").lower()
+    direct_cdn = ("mime_type=video" in low_url or "mime_type=audio" in low_url
+                  or "tiktokcdn" in low_url or "video/tos/" in low_url)
+    ytdlp_first = (ext in MANIFEST_EXTS or (kind in ("视频", "音频") and ext not in DIRECT_MEDIA_EXTS)) and not direct_cdn
+
+    def _ok_result(r: dict, engine: str) -> dict:
+        rej = _reject_silent_video(dest_dir / r["name"], kind)
+        if rej:
+            rej["url"] = url
+            return rej
+        return {"url": url, "name": r["name"], "kind": kind, "ok": True, "size": r["size"], "engine": r.get("engine", engine)}
+
     if ytdlp_first:
         r = _download_with_ytdlp(url, dest_dir, kind, referer, max_mb, timeout, overwrite=overwrite)
         if r.get("ok"):
-            return {"url": url, "name": r["name"], "kind": kind, "ok": True, "size": r["size"], "engine": r.get("engine", "yt-dlp")}
+            return _ok_result(r, "yt-dlp")
         return {"url": url, "name": extractor.url_filename(url, fallback="") or (kind + DEFAULT_EXT.get(kind, ".bin")), "kind": kind, "ok": False, "error": r.get("error", "下载失败"), "engine": r.get("engine", "yt-dlp")}
 
     name = extractor.url_filename(url, fallback="")
@@ -431,12 +558,12 @@ def download_attachment(url: str, dest_dir: Path, kind: str, referer: str, max_m
     }
     direct = _http_download_direct(url, dest, kind, headers, timeout, max_mb)
     if direct.get("ok"):
-        return {"url": url, "name": direct["name"], "kind": kind, "ok": True, "size": direct["size"], "engine": direct.get("engine", "direct")}
+        return _ok_result(direct, "direct")
 
     if kind in ("视频", "音频"):
         r2 = _download_with_ytdlp(url, dest_dir, kind, referer, max_mb, timeout, overwrite=overwrite)
         if r2.get("ok"):
-            return {"url": url, "name": r2["name"], "kind": kind, "ok": True, "size": r2["size"], "engine": r2.get("engine", "yt-dlp")}
+            return _ok_result(r2, "yt-dlp")
         ytdlp_err = r2.get("error", "")
         direct_err = direct.get("error", "下载失败")
         # Prefer yt-dlp's explanation when it is more specific than a bare HTTP failure

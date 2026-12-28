@@ -10,11 +10,12 @@ import webbrowser
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import Body, FastAPI, HTTPException, Query
+from fastapi import Body, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 
-from hv import archiver, classifier, extractor, hot, llm, paths, pipeline, scheduler, scraper, store, translator
+from hv import archiver, classifier, extractor, file_classifier, hot, llm, paths, pipeline, scheduler, scraper, site_profiles, store, translator, video_translate, voice_learn
 
 TEXT_EXTS = {".txt", ".md", ".markdown", ".json", ".jsonl", ".html", ".htm", ".csv", ".tsv", ".xml", ".srt", ".vtt", ".ass", ".ssa", ".lrc", ".py", ".log", ".yml", ".yaml", ".ini", ".css", ".js"}
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg", ".avif"}
@@ -24,6 +25,7 @@ IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg", ".avif"}
 async def lifespan(app: FastAPI):
     paths.ensure_dirs()
     pipeline.load_tasks()
+    video_translate.load_jobs()
     try:
         scheduler.manager.start()
     except Exception as e:  # noqa: BLE001
@@ -31,8 +33,13 @@ async def lifespan(app: FastAPI):
     yield
 
 
+video_translate.load_jobs()
+voice_learn._ensure_dirs()
+voice_learn.sync_engine_roles()
 app = FastAPI(title="HotVault · 热点采集归档翻译台", version="1.0.0", lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=str(paths.WEB_DIR)), name="static")
+app.mount("/vt-media", StaticFiles(directory=str(video_translate.OUTPUT_DIR)), name="vt_media")
+app.mount("/voice-media", StaticFiles(directory=str(voice_learn.PROFILES_DIR)), name="voice_media")
 
 
 def _find(items: list, item_id: str):
@@ -94,11 +101,14 @@ def overview():
     except Exception:
         abx = {"version": "0.9.77", "initialized": False}
     tr_info = translator.engine_info()
+    vt_info = video_translate.engine_info()
     engines = {
         "scrapling": {"ok": True, "version": _scrapling_version()},
         "archivebox": {"ok": bool(abx.get("initialized")), "version": abx.get("version", "")},
         "lingua": {"ok": bool(tr_info.get("ok")), "version": tr_info.get("version", ""),
                    "models": tr_info.get("models", []), "engine": tr_info.get("engine", "")},
+        "videotrans": {"ok": bool(vt_info.get("ok")), "version": vt_info.get("version", ""),
+                       "active_jobs": vt_info.get("active_jobs", 0)},
         "llm": {"ok": llm.is_configured(), "model": store.load_settings()["llm"].get("model", ""),
                 "base_url": store.load_settings()["llm"].get("base_url", "")},
     }
@@ -129,7 +139,10 @@ def _scrapling_version() -> str:
 
 @app.get("/api/sites")
 def api_sites():
-    return {"sites": store.load_sites(), "default_count": store.load_settings()["crawl"].get("max_sites_per_run", 3)}
+    sites = store.load_sites()
+    for s in sites:
+        s["profile"] = site_profiles.describe_site(s)
+    return {"sites": sites, "default_count": store.load_settings()["crawl"].get("max_sites_per_run", 3)}
 
 
 @app.post("/api/sites")
@@ -148,11 +161,13 @@ def api_site_create(payload: dict = Body(...)):
         "enabled": bool(payload.get("enabled", True)),
         "translate": bool(payload.get("translate", True)),
         "attachments": bool(payload.get("attachments", True)),
+        "include_subdomains": bool(payload.get("include_subdomains", True)),
         "category_hint": str(payload.get("category_hint", "")).strip(),
         "created_at": store.iso(), "last_run": "", "last_status": "", "topic_count": 0,
     }
     sites.append(site)
     store.save_sites(sites)
+    site["profile"] = site_profiles.describe_site(site)
     return {"ok": True, "site": site}
 
 
@@ -167,10 +182,11 @@ def api_site_update(site_id: str, payload: dict = Body(...)):
             site[k] = str(payload[k]).strip()
     if "max_pages" in payload:
         site["max_pages"] = max(1, min(100, int(payload["max_pages"] or 1)))
-    for k in ("enabled", "translate", "attachments"):
+    for k in ("enabled", "translate", "attachments", "include_subdomains"):
         if k in payload:
             site[k] = bool(payload[k])
     store.save_sites(sites)
+    site["profile"] = site_profiles.describe_site(site)
     return {"ok": True, "site": site}
 
 
@@ -252,7 +268,8 @@ def api_hot_create(payload: dict = Body(...)):
     if not url.startswith(("http://", "https://")):
         url = "https://" + url
     kind = str(payload.get("kind", "auto")).lower()
-    if kind not in ("auto", "weibo", "zhihu", "baidu", "bilibili", "toutiao", "rss", "json", "html"):
+    if kind not in ("auto", "weibo", "zhihu", "baidu", "bilibili", "toutiao", "rss", "json", "html",
+                    "roblox", "steam", "netflix", "dailymotion", "wattpad", "issuu", "stackexchange"):
         kind = "auto"
     sources = store.load_hot_sources()
     src = {
@@ -533,6 +550,37 @@ def api_library():
     return pipeline.library_scan()
 
 
+@app.get("/api/file-types")
+def api_file_types(
+    type: str = Query(""),
+    variant: str = Query(""),
+    date: str = Query(""),
+    q: str = Query(""),
+    limit: int = Query(300),
+    offset: int = Query(0),
+):
+    try:
+        return file_classifier.scan(type_key=type, variant=variant, date=date, q=q, limit=limit, offset=offset)
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(500, f"文件分类失败: {e}") from e
+
+
+@app.post("/api/library/cleanup")
+def api_library_cleanup():
+    try:
+        return {"ok": True, **pipeline.cleanup_output_artifacts()}
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(500, f"清理失败: {str(e)[:200]}")
+
+
+@app.post("/api/library/cleanup-silent-videos")
+def api_library_cleanup_silent_videos():
+    try:
+        return {"ok": True, **pipeline.quarantine_silent_videos()}
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(500, f"清理无声视频失败: {str(e)[:200]}")
+
+
 @app.get("/api/topic/{date_str}/{topic}")
 def api_topic(date_str: str, topic: str):
     try:
@@ -569,7 +617,7 @@ def api_file(path: str = Query(...)):
         truncated = len(content) > 200_000
         return {"kind": "text", "name": p.name, "size": stat.st_size, "ext": ext,
                 "content": content[:200_000], "truncated": truncated, "raw_url": f"/api/raw?path={_q(path)}"}
-    kind = "image" if ext in IMAGE_EXTS else ("pdf" if ext == ".pdf" else ("video" if ext in (".mp4", ".webm", ".mov", ".mkv") else ("audio" if ext in (".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac") else "binary")))
+    kind = "image" if ext in IMAGE_EXTS else ("pdf" if ext == ".pdf" else ("video" if ext in (".mp4", ".webm", ".mov", ".mkv") else ("audio" if ext in (".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac") else ("word" if ext in (".docx", ".doc") else "binary"))))
     return {"kind": kind, "name": p.name, "size": stat.st_size, "ext": ext, "raw_url": f"/api/raw?path={_q(path)}"}
 
 
@@ -612,6 +660,22 @@ def api_reveal(payload: dict = Body(...)):
         return {"ok": True, "path": str(target)}
     except Exception as e:  # noqa: BLE001
         raise HTTPException(500, f"打开文件夹失败: {e}")
+
+
+@app.post("/api/open-file")
+def api_open_file(payload: dict = Body(...)):
+    """用系统默认程序打开输出目录内的文件（例如用本机 Word 打开 正文.docx）。"""
+    p = _safe_out_path(str(payload.get("path", "")).strip())
+    if not p.exists():
+        raise HTTPException(404, "文件不存在")
+    try:
+        if os.name == "nt":
+            os.startfile(str(p))  # noqa: S606
+        else:
+            webbrowser.open(p.as_uri())
+        return {"ok": True, "path": str(p)}
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(500, f"打开文件失败: {e}")
 
 
 @app.post("/api/open-url")
@@ -672,6 +736,7 @@ def api_engines():
         "lingua": {"ok": bool(tr_info.get("ok")), "version": tr_info.get("version", ""),
                    "models": tr_info.get("models", []), "pairs": tr_info.get("pairs", []),
                    "engine": tr_info.get("engine", "")},
+        "videotrans": video_translate.engine_info(),
         "llm": {"configured": llm.is_configured(), "model": store.load_settings()["llm"].get("model", "")},
     }
 
@@ -703,7 +768,229 @@ def api_engine_test(payload: dict = Body(...)):
     if engine == "llm":
         r = llm.test_connection()
         return {"ok": bool(r.get("ok")), "detail": (f"模型回复: {r.get('reply')} ({r.get('ms')}ms)" if r.get("ok") else str(r.get("error"))[:200])}
+    if engine == "videotrans":
+        r = video_translate.test_engine()
+        return r
     raise HTTPException(400, "未知引擎")
+
+
+# ---------------------------------------------------------------------------
+#  pyVideoTrans 视频翻译 / 音色学习
+# ---------------------------------------------------------------------------
+
+@app.get("/api/voice-profiles")
+def api_voice_profiles():
+    return {"ok": True, "engine": voice_learn.engine_status(), "profiles": voice_learn.list_profiles()}
+
+
+@app.post("/api/voice-profiles/learn")
+async def api_voice_learn(
+    request: Request,
+    filename: str = Query(""),
+    name: str = Query(""),
+    sample_text: str = Query(""),
+    language: str = Query("auto"),
+    start_sec: float = Query(0),
+):
+    if not filename.strip():
+        raise HTTPException(400, "请提供音频文件名")
+    try:
+        token, safe_name, dest = voice_learn.new_upload_path(filename)
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(400, f"无法创建上传目录: {e}")
+    ext = Path(safe_name).suffix.lower()
+    if ext not in voice_learn.ALLOWED_AUDIO_EXTS:
+        raise HTTPException(400, f"不支持的文件类型：{ext or '无扩展名'}（支持 WAV/MP3/M4A/FLAC/OGG 及常见视频）")
+    total = 0
+    max_bytes = 512 * 1024 * 1024
+    try:
+        with open(dest, "wb") as f:
+            async for chunk in request.stream():
+                if not chunk:
+                    continue
+                total += len(chunk)
+                if total > max_bytes:
+                    raise HTTPException(413, "音频文件超过 512MB 上限，请截取 3–10 秒人声后再上传")
+                f.write(chunk)
+        if total == 0:
+            raise HTTPException(400, "上传文件为空")
+        profile = await run_in_threadpool(voice_learn.learn_from_file, dest, name, sample_text, language, start_sec)
+        return {"ok": True, "profile": profile}
+    except HTTPException:
+        raise
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(400, str(e)[:500])
+    finally:
+        try:
+            if dest.exists():
+                dest.unlink(missing_ok=True)
+            if dest.parent.exists():
+                dest.parent.rmdir()
+        except Exception:
+            pass
+
+
+@app.post("/api/voice-profiles/learn-local")
+async def api_voice_learn_local(payload: dict = Body(...)):
+    raw_path = str(payload.get("path") or "").strip().strip('"')
+    if not raw_path:
+        raise HTTPException(400, "请填写本机音频/视频文件完整路径")
+    src = Path(raw_path).expanduser()
+    if not src.exists() or not src.is_file():
+        raise HTTPException(400, f"文件不存在：{raw_path}")
+    try:
+        profile = await run_in_threadpool(
+            voice_learn.learn_from_file, src,
+            str(payload.get("name") or ""), str(payload.get("sample_text") or ""), str(payload.get("language") or "auto"),
+            float(payload.get("start_sec") or 0),
+        )
+        return {"ok": True, "profile": profile}
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(400, str(e)[:500])
+
+
+@app.delete("/api/voice-profiles/{pid}")
+def api_voice_profile_delete(pid: str):
+    try:
+        ok = voice_learn.delete_profile(pid)
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(400, str(e)[:200])
+    if not ok:
+        raise HTTPException(404, "音色不存在")
+    return {"ok": True}
+
+
+@app.post("/api/voice-profiles/{pid}/preview")
+async def api_voice_profile_preview(pid: str):
+    try:
+        return await run_in_threadpool(voice_learn.generate_preview, pid)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(500, str(e)[:500])
+
+
+@app.get("/api/video/info")
+def api_video_info():
+    return video_translate.engine_info()
+
+
+@app.get("/api/video/jobs")
+def api_video_jobs(limit: int = 50):
+    load = video_translate.load_jobs()
+    return {"jobs": video_translate.list_jobs(include_logs=False)[: max(1, min(200, limit))]}
+
+
+@app.get("/api/video/jobs/{jid}")
+def api_video_job(jid: str):
+    job = video_translate.get_job(jid, include_logs=True)
+    if not job:
+        raise HTTPException(404, "视频翻译任务不存在")
+    return job
+
+
+@app.post("/api/video/run")
+async def api_video_run(
+    request: Request,
+    filename: str = Query(""),
+    source_lang: str = Query("en"),
+    target_lang: str = Query("zh-cn"),
+    model_name: str = Query("tiny"),
+    translate_type: int = Query(0),
+    voice_role: str = Query("__clone__"),
+    subtitle_type: int = Query(1),
+    trim_start: float = Query(0),
+    trim_end: float = Query(0),
+    clip_only: int = Query(0),
+):
+    if not filename.strip():
+        raise HTTPException(400, "请提供视频文件名")
+    try:
+        jid, safe_name, dest = video_translate.new_upload_path(filename)
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(400, f"无法创建上传任务: {e}")
+    ext = Path(safe_name).suffix.lower()
+    if ext not in video_translate.ALLOWED_INPUT_EXTS:
+        raise HTTPException(400, f"不支持的文件类型：{ext or '无扩展名'}（支持常见视频/音频）")
+    total = 0
+    max_bytes = 4 * 1024 * 1024 * 1024
+    try:
+        with open(dest, "wb") as f:
+            async for chunk in request.stream():
+                if not chunk:
+                    continue
+                total += len(chunk)
+                if total > max_bytes:
+                    raise HTTPException(413, "文件超过 4GB 上限")
+                f.write(chunk)
+        if total == 0:
+            raise HTTPException(400, "上传文件为空")
+        job = video_translate.enqueue_job(
+            jid, safe_name, dest,
+            {"source_lang": source_lang, "target_lang": target_lang, "model_name": model_name,
+             "translate_type": translate_type, "voice_role": voice_role, "subtitle_type": subtitle_type,
+             "trim_start": trim_start, "trim_end": trim_end, "clip_only": clip_only},
+            upload_mode="upload",
+        )
+        return {"ok": True, "job": job}
+    except HTTPException:
+        try:
+            dest.unlink(missing_ok=True)
+            dest.parent.rmdir()
+        except Exception:
+            pass
+        raise
+    except Exception as e:  # noqa: BLE001
+        try:
+            dest.unlink(missing_ok=True)
+            dest.parent.rmdir()
+        except Exception:
+            pass
+        raise HTTPException(400, f"提交视频翻译任务失败: {e}")
+
+
+@app.post("/api/video/run-local")
+def api_video_run_local(payload: dict = Body(...)):
+    raw_path = str(payload.get("path") or "").strip().strip('"')
+    if not raw_path:
+        raise HTTPException(400, "请填写本机视频文件的完整路径")
+    src = Path(raw_path).expanduser()
+    if not src.exists() or not src.is_file():
+        raise HTTPException(400, f"文件不存在：{raw_path}")
+    safe_name = video_translate._safe_filename(src.name)
+    jid = "vt_" + time.strftime("%Y%m%d_%H%M%S") + "_" + os.urandom(3).hex()
+    try:
+        job = video_translate.enqueue_job(
+            jid, safe_name, src,
+            {"source_lang": payload.get("source_lang", "en"), "target_lang": payload.get("target_lang", "zh-cn"),
+             "model_name": payload.get("model_name", "tiny"), "translate_type": payload.get("translate_type", 0),
+             "voice_role": payload.get("voice_role", "__clone__"), "subtitle_type": payload.get("subtitle_type", 1),
+             "trim_start": payload.get("trim_start", 0), "trim_end": payload.get("trim_end", 0),
+             "clip_only": payload.get("clip_only", 0)},
+            upload_mode="local",
+        )
+        return {"ok": True, "job": job}
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/video/jobs/{jid}/cancel")
+def api_video_cancel(jid: str):
+    ok = video_translate.cancel_job(jid)
+    if not ok:
+        raise HTTPException(400, "任务不存在或已结束")
+    return {"ok": True}
+
+
+@app.delete("/api/video/jobs/{jid}")
+def api_video_delete(jid: str):
+    try:
+        ok = video_translate.delete_job(jid)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    if not ok:
+        raise HTTPException(404, "视频翻译任务不存在")
+    return {"ok": True}
 
 
 @app.get("/api/archivebox/info")

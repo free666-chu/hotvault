@@ -146,8 +146,10 @@ def _postprocess_zh(s: str) -> str:
     s = re.sub(r"\?(?=[\s\u4e00-\u9fff]|$)", "？", s)
     s = re.sub(r"!(?=[\s\u4e00-\u9fff]|$)", "！", s)
     s = re.sub(r"，\s*", "，", s)
-    s = re.sub(r",(?=[\u4e00-\u9fff])", "，", s)
+    s = re.sub(r",\s*(?=[\u4e00-\u9fff])", "，", s)
     s = re.sub(r"。\s*", "。", s)
+    # Argos 处理带占位符的句子时会在相邻汉字之间留下空格；中文正文不需要
+    s = re.sub(r"(?<=[\u4e00-\u9fff])[ \t]+(?=[\u4e00-\u9fff])", "", s)
     return s.strip()
 
 

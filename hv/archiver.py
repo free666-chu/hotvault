@@ -64,16 +64,22 @@ def collection_info() -> dict:
             con.close()
         except Exception:
             pass
-    # topic-level ArchiveBox snapshots produced by the pipeline
+    # topic-level ArchiveBox snapshots live under data/archivebox/topic_snapshots/<date>/<topic>/ArchiveBox;
+    # legacy output/*/*/原版/ArchiveBox is still counted for compatibility.
     topic_snaps = 0
     warc_count = 0
     total_bytes = 0
+    snap_roots = []
+    ts_root = paths.ARCHIVEBOX_DIR / "topic_snapshots"
+    if ts_root.exists():
+        snap_roots.extend([p for p in ts_root.glob("*/*/ArchiveBox") if p.is_dir()])
     if paths.OUTPUT_DIR.exists():
-        for idx in paths.OUTPUT_DIR.glob("*/*/原版/ArchiveBox/index.jsonl"):
+        snap_roots.extend([p for p in paths.OUTPUT_DIR.glob("*/*/原版/ArchiveBox") if p.is_dir()])
+    for root in snap_roots:
+        if (root / "index.jsonl").exists():
             topic_snaps += 1
-        for w in paths.OUTPUT_DIR.glob("*/*/原版/ArchiveBox/wget/warc/*"):
-            warc_count += 1
-        for f in paths.OUTPUT_DIR.glob("*/*/原版/ArchiveBox/**/*"):
+        warc_count += sum(1 for w in (root / "wget" / "warc").glob("*") if w.is_file()) if (root / "wget" / "warc").exists() else 0
+        for f in root.rglob("*"):
             if f.is_file():
                 try:
                     total_bytes += f.stat().st_size

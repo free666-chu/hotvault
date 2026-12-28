@@ -20,5 +20,76 @@
     "created_at": "2026-12-28T00:00:00+08:00",
     "last_run": "",
     "last_result": ""
+  },
+  {
+    "id": "sch_overseas_games",
+    "name": "海外热点 · 游戏平台（每日 08:00 / 20:00）",
+    "cron": "0 8,20 * * *",
+    "target_type": "hot_sources",
+    "target_ids": [
+      "hot_roblox",
+      "hot_psn",
+      "hot_steam",
+      "hot_twitch",
+      "hot_kick",
+      "hot_yt_gaming",
+      "hot_discord"
+    ],
+    "enabled": true,
+    "created_at": "2026-12-28T10:42:46+08:00",
+    "last_run": "",
+    "last_result": ""
+  },
+  {
+    "id": "sch_overseas_video",
+    "name": "海外热点 · 视频平台（每日 08:10 / 20:10）",
+    "cron": "10 8,20 * * *",
+    "target_type": "hot_sources",
+    "target_ids": [
+      "hot_4d15aed07b",
+      "hot_instagram_reels",
+      "hot_yt_shorts",
+      "hot_youtube",
+      "hot_netflix",
+      "hot_vimeo",
+      "hot_dailymotion"
+    ],
+    "enabled": true,
+    "created_at": "2026-12-28T10:42:46+08:00",
+    "last_run": "",
+    "last_result": ""
+  },
+  {
+    "id": "sch_overseas_docs",
+    "name": "海外热点 · 文档阅读平台（每日 08:20 / 20:20）",
+    "cron": "20 8,20 * * *",
+    "target_type": "hot_sources",
+    "target_ids": [
+      "hot_scribd",
+      "hot_slideshare",
+      "hot_issuu",
+      "hot_wattpad",
+      "hot_medium",
+      "hot_substack"
+    ],
+    "enabled": true,
+    "created_at": "2026-12-28T10:42:46+08:00",
+    "last_run": "2026-12-28T11:01:14+08:00",
+    "last_result": "手动触发任务 37d5a7cbe7"
+  },
+  {
+    "id": "sch_overseas_community",
+    "name": "海外热点 · 讨论社区（每日 08:30 / 20:30）",
+    "cron": "30 8,20 * * *",
+    "target_type": "hot_sources",
+    "target_ids": [
+      "hot_reddit",
+      "hot_quora",
+      "hot_stackexchange"
+    ],
+    "enabled": true,
+    "created_at": "2026-12-28T10:42:46+08:00",
+    "last_run": "",
+    "last_result": ""
   }
 ]

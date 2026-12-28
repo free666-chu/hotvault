@@ -10,16 +10,16 @@
     "dst_lang": "中文",
     "src_lang": "Auto",
     "translate_html": true,
-    "max_file_mb": 40
+    "max_file_mb": 1024
   },
   "crawl": {
     "max_sites_per_run": 3,
-    "default_max_pages": 4,
+    "default_max_pages": 10,
     "request_timeout": 25,
-    "max_attachment_mb": 80,
-    "max_images": 12,
+    "max_attachment_mb": 2048,
+    "max_images": 100,
     "default_mode": "auto",
-    "use_archivebox": true,
+    "use_archivebox": false,
     "download_attachments": true,
     "cookies_file": "",
     "cookies_from_browser": "",

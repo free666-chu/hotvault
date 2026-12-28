@@ -69,7 +69,7 @@ DEFAULT_SETTINGS = {
         "max_attachment_mb": 80,
         "max_images": 12,
         "default_mode": "auto",
-        "use_archivebox": True,
+        "use_archivebox": False,
         "download_attachments": True,
         "cookies_file": "",
         "cookies_from_browser": "",
@@ -169,6 +169,9 @@ def load_sites() -> list:
         if data is None:
             data = copy.deepcopy(DEFAULT_SITES)
             write_json(paths.SITES_FILE, data)
+        for s in data:
+            if isinstance(s, dict):
+                s.setdefault("include_subdomains", True)
         return data
 
 

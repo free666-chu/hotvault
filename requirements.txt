@@ -11,12 +11,13 @@ sentencepiece==0.2.3
 stanza==1.10.1
 opencc-python-reimplemented==0.1.7
 
-# 文档解析与回填
+# 文档解析、富文本与 Word 导出
 pymupdf==1.28.2
 python-docx==1.2.0
 openpyxl==3.1.5
 python-pptx==1.0.2
 pypdf==7.4.2
+pillow==13.0.0
 
 # 抓取与解析
 scrapling==0.5.4
@@ -32,7 +33,10 @@ imageio-ffmpeg==0.8.2
 # 归档
 archivebox==0.9.77
 
-# 可选项（仅手动「生成分类标准」时用到）
+# 可选项
+# 音色学习需要（不装只影响「从视频学习音色」）
+# faster-whisper>=1.1
+# 手动「生成分类标准」需要
 openai==3.76.1
 httpx==0.29.0
 requests==2.34.2

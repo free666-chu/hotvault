@@ -9,6 +9,8 @@ data/archivebox/
 data/work/
 data/cookies/*.txt
 !data/cookies/README.txt
+data/voice_profiles/
+data/video_translate/
 output/
 offline_assets_*.zip
 

@@ -159,7 +159,8 @@ _MD_TOKEN_RE = re.compile(
 )
 
 
-def _tr_md_inline(s: str) -> str:
+def _tr_md_inline_legacy(s: str) -> str:
+    """逐小段翻译（占位符保护失败时的兜底，保证格式不丢失）。"""
     parts: list[str] = []
     pos = 0
     for m in _MD_TOKEN_RE.finditer(s):
@@ -183,6 +184,71 @@ def _tr_md_inline(s: str) -> str:
     if pos < len(s):
         parts.append(_tr_ws(s[pos:]))
     return "".join(parts)
+
+
+def _tr_md_inline(s: str) -> str:
+    """把整行（含强调标记/链接/代码）用 {Z0} 占位符保护后整句翻译，再原样还原格式。
+
+    这样 Argos 不会把 "and" 之类的短片段孤立翻译成奇怪词句，同时 **加粗**、
+    *斜体*、`代码`、[链接](url)、<u>下划线</u> 等标记与 URL 一个都不会丢。
+    """
+    protected: list[str] = []
+    parts: list[str] = []
+    prefix = "Z"
+    while "{" + prefix in s:
+        prefix = "Q" if prefix.startswith("Z") else prefix + "Q"
+    tok_re = re.compile(r"\{" + re.escape(prefix) + r"(\d+)\}")
+    def _ph(i: int) -> str:
+        return "{" + prefix + str(i) + "}"
+    pos = 0
+    for m in _MD_TOKEN_RE.finditer(s):
+        if m.start() > pos:
+            parts.append(s[pos:m.start()])
+        tok = m.group(0)
+        val = None
+        if tok.startswith("!["):
+            mm = re.match(r"!\[([^\]]*)\]\(([^)\n]+)\)", tok)
+            if mm:
+                alt, url = mm.groups()
+                alt_t = _tr_md_inline(alt) if alt.strip() else alt
+                val = f"![{alt_t}]({url})"
+        elif re.match(r"^\[[^\]]+\]\(", tok):
+            mm = re.match(r"\[([^\]]+)\]\(([^)\n]+)\)", tok)
+            if mm:
+                label, url = mm.groups()
+                label_t = _tr_md_inline(label) if label.strip() else label
+                val = f"[{label_t}]({url})"
+        else:
+            # 行内代码、裸 URL、HTML 标签、强调标记：原样保护
+            val = tok
+        if val is None:
+            parts.append(tok)
+        else:
+            idx = len(protected)
+            protected.append(val)
+            parts.append(_ph(idx))
+        pos = m.end()
+    if pos < len(s):
+        parts.append(s[pos:])
+    if not protected:
+        return _tr_ws(s)
+    template = "".join(parts)
+    stripped_tpl = tok_re.sub("", template)
+    if not _has_letters(stripped_tpl) and not _CJK_RE.search(stripped_tpl):
+        # 整行只有图片/链接/标记（如单独的图片行），不把占位符丢给翻译器
+        return tok_re.sub(lambda m: protected[int(m.group(1))], template)
+    try:
+        out = _tr_ws(template)
+    except offline_mt.MTError:
+        raise
+    except Exception:
+        return _tr_md_inline_legacy(s)
+    found = tok_re.findall(out)
+    if len(found) != len(protected) or set(map(int, found)) != set(range(len(protected))):
+        return _tr_md_inline_legacy(s)
+    # Argos 会在占位符两侧补空格；中文里紧贴标记更自然，去掉占位符外侧空白
+    out = re.sub(r"[ \t]*\{" + re.escape(prefix) + r"\d+\}[ \t]*", lambda m: m.group(0).strip(), out)
+    return tok_re.sub(lambda m: protected[int(m.group(1))], out)
 
 
 _MD_HEADING_RE = re.compile(r"^(\s{0,3}#{1,6}\s+)(.*?)(\s+#+\s*)?$")
@@ -273,6 +339,64 @@ _HTML_SKIP_TAGS = {"script", "style", "noscript", "code", "pre", "svg", "math", 
 _HTML_ATTRS = {"title", "alt", "placeholder", "aria-label"}
 
 
+_HTML_BLOCK_TAGS = {
+    "address", "article", "aside", "blockquote", "body", "caption", "dd", "div", "dl", "dt",
+    "figcaption", "figure", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "header",
+    "hr", "li", "main", "nav", "ol", "p", "pre", "section", "table", "tbody", "td", "tfoot",
+    "th", "thead", "tr", "ul", "title",
+}
+_HTML_BLOCK_CANDIDATES = {
+    "address", "blockquote", "caption", "dd", "div", "dl", "dt", "figcaption", "h1", "h2", "h3",
+    "h4", "h5", "h6", "li", "main", "p", "section", "td", "th", "title", "article",
+}
+_HTML_INNER_TOKEN_RE = re.compile(
+    r"(<!--.*?-->"
+    r"|<(code|pre|kbd|samp|var|script|style|svg|math|textarea)\b[^>]*>.*?</\2\s*>"
+    r"|</?[A-Za-z][^>]*>)",
+    re.I | re.S,
+)
+
+
+def _tr_html_inner(raw_inner: str) -> str | None:
+    """Translate a block's inner HTML as one sentence while protecting every tag with {Z0} placeholders.
+
+    Returns translated inner HTML; returns None when placeholders were lost/reordered so the
+    caller can fall back to per-text-node translation without ever corrupting markup.
+    """
+    protected: list[str] = []
+    parts: list[str] = []
+    prefix = "Z"
+    while "{" + prefix in raw_inner:
+        prefix = "Q" if prefix.startswith("Z") else prefix + "Q"
+    tok_re = re.compile(r"\{" + re.escape(prefix) + r"(\d+)\}")
+    def _ph(i: int) -> str:
+        return "{" + prefix + str(i) + "}"
+
+    pos = 0
+    for m in _HTML_INNER_TOKEN_RE.finditer(raw_inner):
+        if m.start() > pos:
+            parts.append(raw_inner[pos:m.start()])
+        idx = len(protected)
+        protected.append(m.group(0))
+        parts.append(_ph(idx))
+        pos = m.end()
+    if pos < len(raw_inner):
+        parts.append(raw_inner[pos:])
+    if not protected:
+        return _tr_ws(raw_inner) if _has_letters(raw_inner) or _CJK_RE.search(raw_inner) else raw_inner
+    template = "".join(parts)
+    stripped_tpl = tok_re.sub("", template)
+    if not _has_letters(stripped_tpl) and not _CJK_RE.search(stripped_tpl):
+        # 只有标签/图片/换行等没有可见文本，保留原样
+        return raw_inner
+    out = _tr_ws(template)
+    found = tok_re.findall(out)
+    if found != [str(i) for i in range(len(protected))]:
+        return None
+    out = re.sub(r"[ \t]*\{" + re.escape(prefix) + r"\d+\}[ \t]*", lambda m: m.group(0).strip(), out)
+    return tok_re.sub(lambda m: protected[int(m.group(1))], out)
+
+
 def _translate_html_text(raw: str) -> str:
     from bs4 import BeautifulSoup, Comment, Doctype, NavigableString, Tag
 
@@ -294,6 +418,43 @@ def _translate_html_text(raw: str) -> str:
             p = p.parent
         return False
 
+    # ---- pass 1: whole-block translation so inline tags don't cut sentences into fragments ----
+    translated_ids: set[int] = set()
+    for el in list(soup.find_all(_HTML_BLOCK_CANDIDATES)):
+        if not isinstance(el, Tag):
+            continue
+        nm = (el.name or "").lower()
+        if nm in _HTML_SKIP_TAGS or _skipped(el):
+            continue
+        # 只处理“叶子块”：内部没有其它块级标签，避免重复翻译整篇
+        if any(isinstance(ch, Tag) and (ch.name or "").lower() in _HTML_BLOCK_TAGS for ch in el.find_all(True)):
+            continue
+        inner = el.decode_contents()
+        if not inner.strip() or not el.get_text(" ", strip=True):
+            continue
+        try:
+            translated = _tr_html_inner(inner)
+        except offline_mt.MTError:
+            raise
+        except Exception:
+            translated = None
+        if translated is None or translated == inner:
+            continue
+        frag = BeautifulSoup(translated, "html.parser")
+        el.clear()
+        for child in list(frag.contents):
+            el.append(child.extract())
+        translated_ids.add(id(el))
+
+    def _in_translated_block(node) -> bool:
+        p = node.parent
+        while p is not None and isinstance(p, Tag):
+            if id(p) in translated_ids:
+                return True
+            p = p.parent
+        return False
+
+    # ---- pass 2: leftover standalone text nodes (rare; e.g. direct text in li with nested ul) ----
     for node in list(soup.descendants):
         if isinstance(node, (Comment, Doctype)):
             continue
@@ -301,7 +462,7 @@ def _translate_html_text(raw: str) -> str:
             txt = str(node)
             if not txt.strip() or not _has_letters(txt):
                 continue
-            if _skipped(node):
+            if _skipped(node) or _in_translated_block(node):
                 continue
             try:
                 new = _tr_ws(txt)
