@@ -27,6 +27,8 @@
 
 <p align="center"><sub>上图为氛围示意图（服务器机房与图书馆实景），非软件截图。</sub></p>
 
+**文档**：[使用手册](docs/使用手册.md) · [环境说明](docs/环境说明.md) · [架构说明](docs/架构说明.md) · [更新记录](CHANGELOG.md)
+
 ---
 
 ## 一、快速启动
@@ -42,7 +44,14 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-抓取用的浏览器内核单独装一次：
+不想手敲就用脚本，它会检查 Python 版本、建 `.venv`、装依赖、装 Chromium，最后把还缺的东西列出来：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\setup_env.ps1
+# 想严格复现依赖： powershell -ExecutionPolicy Bypass -File .\scripts\setup_env.ps1 -UseLock
+```
+
+走手动路线的话，浏览器内核还需要单独装一次：
 
 ```powershell
 .\.venv\Scripts\playwright.exe install chromium
@@ -120,7 +129,13 @@ HotVault/
 ├─ app.py                 FastAPI 后端（全部 API + 静态站点 + 启动自开浏览器）
 ├─ start.bat              Windows 一键启动脚本（控制台 http://127.0.0.1:18765）
 ├─ requirements.txt       依赖清单（后端 / 抓取 / 下载 / 离线翻译 / 文档解析 / Word 导出）
+├─ requirements.lock      完整依赖快照（pip freeze，227 项，已剔除本机路径）
+├─ CHANGELOG.md           版本更新记录（v1.0.0 → v1.3.0）
 ├─ LICENSE                MIT
+├─ docs/
+│  ├─ 使用手册.md          从装环境到日常使用的完整操作手册
+│  ├─ 环境说明.md          三层环境、体积预算、系统依赖、附件落点、环境变量
+│  └─ 架构说明.md          进程结构、数据流、模块职责、存储、并发与扩展点
 ├─ web/
 │  ├─ index.html          单页控制台外壳
 │  ├─ style.css           深色科技风样式（响应式）
@@ -147,6 +162,7 @@ HotVault/
 │  ├─ pyvideotrans/       pyVideoTrans 4.21 源码、模型缓存与独立 .venv（视频翻译 / 音色克隆）
 │  └─ lingua_haru/        LinguaHaru 7.4.2（保留的旧引擎与 BabelDOC 资源，当前流水线不再调用）
 ├─ scripts/
+│  ├─ setup_env.ps1             一键检查 Python、建环境、装依赖与 Chromium
 │  ├─ install_argos_models.py   幂等安装/补装 Argos 离线语言包
 │  └─ fetch_babeldoc_assets.py  旧 BabelDOC 资源拉取脚本（保留备用）
 ├─ data/                  配置与运行数据（settings.json / sites.json / hot_sources.json / schedules.json / tasks.json / archivebox/ / cookies/）
