@@ -1,8 +1,31 @@
-# HotVault · 热点采集归档翻译台
+<p align="center">
+  <img src="https://cdn.jsdelivr.net/gh/free666-chu/hotvault@main/assets/branding/banner.jpg" alt="HotVault · 热点采集归档翻译台" width="100%">
+</p>
+
+<h1 align="center">HotVault · 热点采集归档翻译台</h1>
+
+<p align="center"><b>抓下来 → 存下来 → 翻成本地中文，一条流水线跑完；不联网也能翻。</b></p>
+
+<p align="center">
+  <a href="https://github.com/free666-chu/hotvault/releases/latest"><img src="https://img.shields.io/github/v/release/free666-chu/hotvault?style=flat-square&color=3acbf7" alt="release"></a>
+  <a href="https://github.com/free666-chu/hotvault/blob/main/LICENSE"><img src="https://img.shields.io/github/license/free666-chu/hotvault?style=flat-square&color=f2ae4e" alt="license"></a>
+  <img src="https://img.shields.io/badge/python-3.11%2B-3acbf7?style=flat-square" alt="python">
+  <img src="https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-4b5563?style=flat-square" alt="platform">
+  <a href="https://github.com/free666-chu/hotvault/commits/main"><img src="https://img.shields.io/github/last-commit/free666-chu/hotvault?style=flat-square&color=4b5563" alt="last commit"></a>
+</p>
 
 把 **Scrapling 0.5.4**（页面抓取）、**ArchiveBox 0.9.77**（WARC / HTML 快照归档）、**Argos Translate 1.11.0**（本地离线机器翻译，CTranslate2 推理）三个引擎整合成一套本地运行的自动化系统：自定义网站与热点源 → 定时抓取热点及各类附件 → 按日期与热点分文件夹归档（原版 / 翻译版） → **抓取正文时同步保留标题、加粗、斜体、下划线、链接、列表、引用、代码、表格、图片等原始排版（Markdown + 独立富文本 HTML），离线翻译成简体中文时按原格式回填** → 用本地关键词规则自动分类（可自定义分类条件；大模型仅保留为手动生成分类标准的可选项，采集与翻译过程不调用大模型）。
 
 控制台是一个深色科技风的单页 Web 应用，所有卡片、列表项、按钮均可点击跳转，运行在 `http://127.0.0.1:18765`。
+
+<p align="center"><b>三件事：把页面抓全 → 原样存成档案 → 全离线译成中文</b></p>
+
+| 采集：一次抓到底 | 归档：能翻得回来 | 内容库：翻完还能找 |
+| --- | --- | --- |
+| <img src="https://cdn.jsdelivr.net/gh/free666-chu/hotvault@main/assets/readme/01-collect.jpg" width="330" alt="采集示意"> | <img src="https://cdn.jsdelivr.net/gh/free666-chu/hotvault@main/assets/readme/02-archive.jpg" width="330" alt="归档示意"> | <img src="https://cdn.jsdelivr.net/gh/free666-chu/hotvault@main/assets/readme/03-library.jpg" width="330" alt="内容库示意"> |
+| 站点、热点、附件一起收，正文连排版一起带走 | 每天一个文件夹，WARC 快照 + 正文双份留底 | 按日期和主题排好，中文版直接读、直接检索 |
+
+<p align="center"><sub>上图为氛围示意图（服务器机房与图书馆实景），非软件截图。</sub></p>
 
 ---
 
@@ -281,3 +304,18 @@ output/2026-12-28/某个热点主题/
     - **按角色翻译并克隆各自音色配音**：识别时已把说话人标签写入字幕断句；翻译后 ZipVoice 按每句所属角色使用该角色参考音色合成对应语言；为保证中文/英文都可用，首次运行时用本地 `espeak-ng`（`phonemizer-fork` + `espeakng-loader`）把英文目标文本/英文参考文本转成 IPA 音素并追加到临时词典再交给 ZipVoice。
     - **混回背景音并合成成片**：配音完成后按 `embed_bgm` 把 `instrument.wav` 以 0.8 倍音量重新混入，生成硬字幕 MP4；任务结束阶段显示「多角色配音完成（识别到 N 个角色）」。
     - **已调优的本地配置**：`engines/pyvideotrans/videotrans/cfg.json` 中 `min_speech_duration_ms=500`、`min_silence_duration_ms=350`（避免短句被 VAD 吞掉）、`beam_size=1`/`best_of=1`（faster-whisper tiny 在 `beam_size=5` 时可能提前截断后半段语音）。当前说话人分流按语音聚类，不依赖人工声纹档案；模型支持中文/英文，其他语言建议回退 Edge-TTS。
+
+---
+
+## 十、素材与致谢
+
+- Logo、横版标识、README 头图为本项目自制（生成后本地排版合成），随仓库以 MIT 协议提供。
+- 示意图片来自 Wikimedia Commons，仅作氛围说明：
+
+| 用于 | 作者 | 许可 | 原图 |
+| --- | --- | --- | --- |
+| 采集 | NASA | Public domain | [A NASA computer server farm](https://commons.wikimedia.org/wiki/File:A_NASA_computer_server_farm_-a.jpg) |
+| 归档 | The National Archives (UK) | CC BY 3.0 | [Server room at The National Archives](https://commons.wikimedia.org/wiki/File:A_view_of_the_server_room_at_The_National_Archives.jpg) |
+| 内容库 | Correogsk | CC BY-SA 3.0 | [Biblioteca Vasconcelos interior](https://commons.wikimedia.org/wiki/File:Biblioteca_Vasconcelos_(im%C3%A1genes_de_los_espacios_interiores)_15.jpg) |
+
+- 依赖的三个引擎 Scrapling、ArchiveBox、Argos Translate 及 pyVideoTrans 均遵循各自开源协议，本项目只做整合与调度。
