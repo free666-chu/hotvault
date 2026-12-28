@@ -1,0 +1,31 @@
+{
+  "llm": {
+    "api_key": "",
+    "base_url": "https://api.deepseek.com/v1",
+    "model": "deepseek-chat"
+  },
+  "translate": {
+    "enabled": true,
+    "model": "(Deepseek) DeepSeek-V4.1-Flash",
+    "dst_lang": "中文",
+    "src_lang": "Auto",
+    "translate_html": true,
+    "max_file_mb": 40
+  },
+  "crawl": {
+    "max_sites_per_run": 3,
+    "default_max_pages": 4,
+    "request_timeout": 25,
+    "max_attachment_mb": 80,
+    "max_images": 12,
+    "default_mode": "auto",
+    "use_archivebox": true,
+    "download_attachments": true,
+    "cookies_file": "",
+    "cookies_from_browser": "",
+    "browser_wait_ms": 1500
+  },
+  "hot": {
+    "default_max_items": 5
+  }
+}

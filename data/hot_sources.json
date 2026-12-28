@@ -1,0 +1,90 @@
+[
+  {
+    "id": "hot_weibo",
+    "name": "微博热搜",
+    "url": "https://weibo.com/ajax/side/hotSearch",
+    "kind": "weibo",
+    "enabled": true,
+    "max_items": 5,
+    "include_attachments": true,
+    "translate": true,
+    "builtin": true
+  },
+  {
+    "id": "hot_zhihu",
+    "name": "知乎热榜",
+    "url": "https://api.zhihu.com/topstory/hot-lists/total?limit=50",
+    "kind": "zhihu",
+    "enabled": true,
+    "max_items": 5,
+    "include_attachments": true,
+    "translate": true,
+    "builtin": true
+  },
+  {
+    "id": "hot_baidu",
+    "name": "百度热搜",
+    "url": "https://top.baidu.com/board?tab=realtime",
+    "kind": "baidu",
+    "enabled": true,
+    "max_items": 5,
+    "include_attachments": true,
+    "translate": true,
+    "builtin": true
+  },
+  {
+    "id": "hot_bilibili",
+    "name": "哔哩哔哩热门",
+    "url": "https://api.bilibili.com/x/web-interface/popular?ps=30&pn=1",
+    "kind": "bilibili",
+    "enabled": true,
+    "max_items": 5,
+    "include_attachments": true,
+    "translate": true,
+    "builtin": true
+  },
+  {
+    "id": "hot_toutiao",
+    "name": "今日头条热榜",
+    "url": "https://www.toutiao.com/hot-event/hot-board/?origin=toutiao_pc",
+    "kind": "toutiao",
+    "enabled": true,
+    "max_items": 5,
+    "include_attachments": true,
+    "translate": true,
+    "builtin": true
+  },
+  {
+    "id": "hot_ithome",
+    "name": "IT之家 RSS",
+    "url": "https://www.ithome.com/rss/",
+    "kind": "rss",
+    "enabled": true,
+    "max_items": 5,
+    "include_attachments": true,
+    "translate": true,
+    "builtin": true
+  },
+  {
+    "id": "hot_36kr",
+    "name": "36氪 RSS",
+    "url": "https://www.36kr.com/feed",
+    "kind": "rss",
+    "enabled": true,
+    "max_items": 5,
+    "include_attachments": true,
+    "translate": true,
+    "builtin": true
+  },
+  {
+    "id": "hot_sspai",
+    "name": "少数派 RSS",
+    "url": "https://sspai.com/feed",
+    "kind": "rss",
+    "enabled": true,
+    "max_items": 5,
+    "include_attachments": true,
+    "translate": true,
+    "builtin": true
+  }
+]

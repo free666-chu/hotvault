@@ -1,0 +1,59 @@
+[
+  {
+    "id": "site_ithome",
+    "name": "IT之家",
+    "url": "https://www.ithome.com/",
+    "mode": "auto",
+    "max_pages": 3,
+    "enabled": true,
+    "translate": true,
+    "attachments": true,
+    "category_hint": "科技",
+    "created_at": "2026-12-28T00:00:00+08:00",
+    "last_run": "2026-12-28T02:09:45+08:00",
+    "last_status": "done",
+    "topic_count": 2
+  },
+  {
+    "id": "site_sspai",
+    "name": "少数派",
+    "url": "https://sspai.com/",
+    "mode": "auto",
+    "max_pages": 3,
+    "enabled": true,
+    "translate": true,
+    "attachments": true,
+    "category_hint": "科技",
+    "created_at": "2026-12-28T00:00:00+08:00",
+    "last_run": "",
+    "last_status": ""
+  },
+  {
+    "id": "site_36kr",
+    "name": "36氪",
+    "url": "https://36kr.com/",
+    "mode": "auto",
+    "max_pages": 3,
+    "enabled": true,
+    "translate": true,
+    "attachments": true,
+    "category_hint": "财经",
+    "created_at": "2026-12-28T00:00:00+08:00",
+    "last_run": "",
+    "last_status": ""
+  },
+  {
+    "id": "site_thepaper",
+    "name": "澎湃新闻",
+    "url": "https://www.thepaper.cn/",
+    "mode": "auto",
+    "max_pages": 3,
+    "enabled": true,
+    "translate": true,
+    "attachments": true,
+    "category_hint": "社会",
+    "created_at": "2026-12-28T00:00:00+08:00",
+    "last_run": "",
+    "last_status": ""
+  }
+]

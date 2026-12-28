@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HotVault · 热点采集归档翻译台</title>
+  <link rel="stylesheet" href="/static/style.css?v=1.0.4">
+</head>
+<body>
+  <div id="app">
+    <aside class="sidebar">
+      <div class="brand" data-action="go" data-view="computer" title="回到我的电脑">
+        <div class="brand-logo">
+          <svg viewBox="0 0 48 48" width="34" height="34" aria-hidden="true">
+            <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#40e3ff"/><stop offset="1" stop-color="#7c6bff"/></linearGradient></defs>
+            <path d="M24 3 42 13.5v21L24 45 6 34.5v-21Z" fill="none" stroke="url(#lg)" stroke-width="2.4"/>
+            <path d="M15 17v14M15 24l8-7M15 24l9 7M27 17v14M35 17l-6 7 6 7" fill="none" stroke="url(#lg)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-name">HotVault</div>
+          <div class="brand-sub">采集 · 归档 · 翻译</div>
+        </div>
+      </div>
+      <nav class="nav" id="nav">
+        <button class="nav-item" data-nav="computer" data-action="go" data-view="computer"></button>
+        <button class="nav-item" data-nav="sites" data-action="go" data-view="sites"></button>
+        <button class="nav-item" data-nav="tasks" data-action="go" data-view="tasks"></button>
+        <button class="nav-item" data-nav="schedules" data-action="go" data-view="schedules"></button>
+        <button class="nav-item" data-nav="library" data-action="go" data-view="library"></button>
+        <button class="nav-item" data-nav="categories" data-action="go" data-view="categories"></button>
+        <button class="nav-item" data-nav="settings" data-action="go" data-view="settings"></button>
+      </nav>
+      <div class="sidebar-foot">
+        <div class="engine-mini" id="sidebar-engines"></div>
+        <div class="ver">HotVault v1.0 · 本地运行</div>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <div class="crumb" id="crumb">我的电脑</div>
+        <div class="topbar-right">
+          <div class="global-search">
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <input id="global-search" type="text" placeholder="搜索已采集的主题…" autocomplete="off">
+          </div>
+          <div class="engine-chips" id="engine-chips"></div>
+          <div class="clock" id="clock"></div>
+        </div>
+      </header>
+      <main id="view" class="view"></main>
+    </div>
+  </div>
+
+  <div class="modal-mask" id="modal-mask" hidden>
+    <div class="modal" id="modal">
+      <div class="modal-head"><div class="modal-title" id="modal-title"></div><button class="icon-btn" data-action="close-modal" aria-label="关闭">✕</button></div>
+      <div class="modal-body" id="modal-body"></div>
+      <div class="modal-foot" id="modal-foot"></div>
+    </div>
+  </div>
+  <div class="toast-wrap" id="toast-wrap"></div>
+  <script src="/static/app.js?v=1.0.4"></script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+# 后端
+fastapi==0.168.5
+uvicorn==0.58.0
+python-multipart==0.0.37
+apscheduler==3.11.4
+
+# 大模型与 HTTP
+openai==3.76.1
+httpx==0.29.0
+requests==2.34.2
+
+# 抓取与解析
+scrapling==0.5.4
+playwright==1.66.1
+beautifulsoup4==4.15.0
+lxml==6.2.1
+
+# 下载
+curl_cffi==0.17.1
+yt-dlp==2026.12.12
+imageio-ffmpeg==0.8.2
+
+# 归档与翻译
+archivebox==0.9.77
+pypdf==7.4.2
+babeldoc==0.8.2
+tiktoken==0.14.0
+
+# 其它
+psutil==7.2.1

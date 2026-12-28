@@ -1,0 +1,24 @@
+[
+  {
+    "id": "sch_morning",
+    "name": "每日热点早报",
+    "cron": "0 8 * * *",
+    "target_type": "hot_all",
+    "target_ids": [],
+    "enabled": false,
+    "created_at": "2026-12-28T00:00:00+08:00",
+    "last_run": "",
+    "last_result": ""
+  },
+  {
+    "id": "sch_every2h",
+    "name": "每2小时热点追踪",
+    "cron": "0 */2 * * *",
+    "target_type": "hot_all",
+    "target_ids": [],
+    "enabled": false,
+    "created_at": "2026-12-28T00:00:00+08:00",
+    "last_run": "",
+    "last_result": ""
+  }
+]
