@@ -293,13 +293,12 @@ def _do_translation(tid: str, tdir: Path, log, progress_cb=None) -> list:
         if log:
             log("没有需要翻译的文件")
         return results
-    if not llm.is_configured():
+    if not translator.engine_info().get("ok"):
         if log:
-            log("未配置大模型 API Key，跳过翻译")
+            log("离线翻译器未就绪（缺少 Argos 模型），跳过翻译")
         for src, dst in items:
-            results.append({"src": _rel(src), "dst": _rel(dst), "status": "skipped", "note": "未配置大模型 API Key"})
+            results.append({"src": _rel(src), "dst": _rel(dst), "status": "skipped", "note": "离线翻译器未就绪（缺少 Argos 模型）"})
         return results
-    translator.remember_synced_key()
     total = len(items)
     for i, (src, dst) in enumerate(items):
         if is_cancelled(tid):
@@ -502,10 +501,10 @@ def crawl_topic(tid: str, url: str, title_hint: str = "", source_name: str = "",
     # ---- translation ----
     results = []
     if opts["translate"] and settings["translate"].get("enabled", True):
-        if not llm.is_configured():
-            log("未配置大模型 API Key，跳过自动翻译（可在系统设置中配置）")
+        if not translator.engine_info().get("ok"):
+            log("离线翻译器未就绪（缺少 Argos 模型），跳过自动翻译；可运行 scripts\\install_argos_models.py 安装语言包")
         else:
-            log("开始翻译到简体中文（保留原格式）…")
+            log("开始离线翻译到简体中文（Argos 本地翻译器，保留原格式）…")
             results = _do_translation(tid, tdir, log)
         _write_translation_report(tdir, results)
         # convenience plain-text version

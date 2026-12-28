@@ -11,7 +11,7 @@ echo   控制台地址: http://127.0.0.1:18765
 echo   浏览器会自动打开控制台；关闭本窗口或按 Ctrl+C 停止服务
 echo ============================================================
 if not exist ".venv\Scripts\python.exe" (
-  echo [错误] 未找到 .venv\Scripts\python.exe，请先按 README 第 1 步创建虚拟环境并安装依赖
+  echo [错误] 未找到 .venv\Scripts\python.exe，请确认 HotVault 目录完整
   pause
   exit /b 1
 )

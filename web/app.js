@@ -58,13 +58,13 @@
     { view: 'tasks', label: '任务中心', icon: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1.2"/><circle cx="3.5" cy="12" r="1.2"/><circle cx="3.5" cy="18" r="1.2"/>' },
     { view: 'schedules', label: '热点与定时', icon: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/>' },
     { view: 'library', label: '内容库', icon: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>' },
-    { view: 'categories', label: 'AI 分类标准', icon: '<path d="M20.6 13.4 11 3.8H4v7l9.6 9.6a2 2 0 0 0 2.8 0l4.2-4.2a2 2 0 0 0 0-2.8Z"/><circle cx="7.5" cy="7.5" r="1.2"/>' },
+    { view: 'categories', label: '分类标准', icon: '<path d="M20.6 13.4 11 3.8H4v7l9.6 9.6a2 2 0 0 0 2.8 0l4.2-4.2a2 2 0 0 0 0-2.8Z"/><circle cx="7.5" cy="7.5" r="1.2"/>' },
     { view: 'settings', label: '系统设置', icon: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>' },
   ];
 
   const VIEW_TITLE = {
     computer: '我的电脑', sites: '站点采集', tasks: '任务中心', schedules: '热点与定时',
-    library: '内容库', categories: 'AI 分类标准', settings: '系统设置',
+    library: '内容库', categories: '分类标准', settings: '系统设置',
   };
 
   const TASK_STATUS = { queued: '排队中', running: '运行中', done: '已完成', failed: '失败', cancelled: '已停止', interrupted: '被中断' };
@@ -108,8 +108,8 @@
       tasks: '实时进度 · 日志 · 产出',
       schedules: '热榜源 · 定时计划',
       library: params.date ? `${params.date}${params.topic ? ' / ' + params.topic : ''}` : '按日期归档 · 原版 / 翻译版',
-      categories: '自定义分类条件 · 大模型生成抓取标准',
-      settings: '大模型 · 翻译引擎 · 爬虫 · ArchiveBox',
+      categories: '自定义分类条件 · 本地关键词自动分类',
+      settings: '离线翻译 · 爬虫 · ArchiveBox · 可选大模型',
       computer: '本地热点采集归档工作站',
     }[view] || '';
     crumb.innerHTML = `<span>${VIEW_TITLE[view] || 'HotVault'}</span>${sub ? `<span class="crumb-sub">${esc(sub)}</span>` : ''}`;
@@ -156,8 +156,8 @@
     const items = [
       { key: 'scrapling', name: 'Scrapling', ok: !!en.scrapling.ok, section: 'scrapling' },
       { key: 'archivebox', name: 'ArchiveBox', ok: !!en.archivebox.ok, section: 'archivebox' },
-      { key: 'lingua', name: 'LinguaHaru', ok: !!en.lingua.ok, section: 'lingua' },
-      { key: 'llm', name: 'DeepSeek', ok: !!en.llm.ok, section: 'llm' },
+      { key: 'lingua', name: 'Argos离线翻译', ok: !!en.lingua.ok, section: 'lingua' },
+      { key: 'llm', name: '大模型(可选)', ok: !!en.llm.ok, section: 'llm' },
     ];
     const chips = $('#engine-chips');
     if (chips) chips.innerHTML = items.map((i) => `<button class="chip-engine ${i.ok ? 'on' : 'off'}" data-action="go" data-view="settings" data-section="${i.section}" title="${i.ok ? '引擎就绪' : '未就绪 / 未配置'}"><i></i>${i.name}</button>`).join('');
@@ -275,7 +275,7 @@
         icon: '<ellipse cx="12" cy="6" rx="8" ry="3" fill="none" stroke="#3fe0ff" stroke-width="2"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" fill="none" stroke="#3fe0ff" stroke-width="2"/>',
       },
       {
-        name: `LinguaHaru 翻译引擎 v${esc(en.lingua.version || '—')}`, sub: 'Word · Excel · PPT · PDF · HTML · 字幕 · TXT/MD → 简体中文',
+        name: `Argos 离线翻译器 v${esc(en.lingua.version || '—')}`, sub: 'Word · Excel · PPT · PDF · HTML · 字幕 · TXT/MD/CSV/JSON → 简体中文（不调用大模型）',
         val: en.lingua.ok ? '已就绪' : '未就绪', bar: en.lingua.ok ? 100 : 25, section: 'lingua',
         icon: '<path d="M4 5h9M8.5 5v2c0 3-2 5-4.5 6M6 9c1.5 2.5 3.5 4 5.5 4.5M14 19l3.5-9 3.5 9M15.2 16h4.6" fill="none" stroke="#8fe9ff" stroke-width="2" stroke-linecap="round"/>',
       },
@@ -286,8 +286,8 @@
       { name: '一键抓取全部热点', sub: '启用的热榜源逐条采集', action: 'data-action="run-all-hot"', icon: '⚡' },
       { name: '批量抓取站点', sub: '按数量采集选中站点', action: 'data-action="go" data-view="sites"', icon: '▶' },
       { name: '浏览内容库', sub: '按日期查看原版/翻译版', action: 'data-action="go" data-view="library"', icon: '▤' },
-      { name: 'AI 生成分类标准', sub: '用一句话定义抓取标准', action: 'data-action="go" data-view="categories"', icon: '✦' },
-      { name: '引擎与模型设置', sub: 'DeepSeek / 翻译 / 爬虫', action: 'data-action="go" data-view="settings"', icon: '⚙' },
+      { name: '分类标准与关键词', sub: '自定义分类 · 可选大模型生成标准', action: 'data-action="go" data-view="categories"', icon: '✦' },
+      { name: '引擎与模型设置', sub: '离线翻译 / 爬虫 / 大模型(可选)', action: 'data-action="go" data-view="settings"', icon: '⚙' },
     ];
 
     const todayHtml = (ov.today_topics || []).length
@@ -375,7 +375,7 @@
         <button class="btn btn-sm" data-action="reveal" data-path="${esc(paths.output || '')}">打开内容库文件夹</button>
         <button class="btn btn-sm" data-action="reveal" data-path="${esc(paths.data || '')}">打开数据目录</button>
         <button class="btn btn-sm" data-action="go" data-view="settings" data-section="archivebox">ArchiveBox 归档库</button>
-        <button class="btn btn-sm" data-action="go" data-view="settings" data-section="lingua">LinguaHaru 翻译引擎</button>
+        <button class="btn btn-sm" data-action="go" data-view="settings" data-section="lingua">Argos 离线翻译引擎</button>
         <button class="btn btn-sm" data-action="go" data-view="settings" data-section="scrapling">Scrapling 爬虫引擎</button>
         <button class="btn btn-sm" data-action="refresh">刷新全部状态</button>
       </div>
@@ -1002,7 +1002,7 @@
       const list = curTab === 'original' ? files.original : files.translated;
       if (list.length) tabBody = `<div class="card" style="padding:8px">${list.map(fileRow).join('')}</div>`;
       else if (curTab === 'original') tabBody = `<div class="empty"><div class="big">原版目录为空</div></div>`;
-      else tabBody = `<div class="empty"><div class="big">还没有翻译版文件</div><div class="small mb12">${m.translation?.status === 'skipped' || !m.translation ? '可能未配置大模型或任务时关闭了翻译' : '翻译未生成任何文件'}</div><button class="btn btn-primary btn-sm" data-action="translate-topic" data-date="${esc(date)}" data-topic="${esc(topic)}">立即翻译为简体中文</button></div>`;
+      else tabBody = `<div class="empty"><div class="big">还没有翻译版文件</div><div class="small mb12">${m.translation?.status === 'skipped' || !m.translation ? '可能离线翻译器未就绪或任务时关闭了翻译' : '翻译未生成任何文件'}</div><button class="btn btn-primary btn-sm" data-action="translate-topic" data-date="${esc(date)}" data-topic="${esc(topic)}">立即用离线翻译器翻译为简体中文</button></div>`;
     } else if (curTab === 'report') {
       const items = report.items || [];
       tabBody = items.length ? `
@@ -1055,7 +1055,7 @@
           <div class="meta-box"><div class="k">文件数量</div><div class="v">原版 ${origCount} · 翻译版 ${transCount}</div></div>
           <div class="meta-box"><div class="k">翻译状态</div><div class="v">${esc(trText)}</div></div>
           <div class="meta-box"><div class="k">ArchiveBox 快照</div><div class="v">${esc(abxText)}</div></div>
-          <div class="meta-box"><div class="k">分类方式</div><div class="v">${m.classification?.by === 'llm' ? '大模型' : '关键词规则'}${m.score ? ' · 置信 ' + Number(m.score).toFixed(2) : ''}</div></div>
+          <div class="meta-box"><div class="k">分类方式</div><div class="v">${m.classification?.by === 'llm' ? '大模型（旧数据）' : '本地关键词规则（不调用大模型）'}${m.score ? ' · 置信 ' + Number(m.score).toFixed(2) : ''}</div></div>
           <div class="meta-box"><div class="k">分类依据</div><div class="v small">${esc((m.classification && m.classification.reason) || '—')}</div></div>
         </div>
       </div>
@@ -1074,7 +1074,7 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /*  view: AI 分类标准                                                 */
+  /*  view: 分类标准                                                   */
   /* ------------------------------------------------------------------ */
 
   async function renderCategories(container) {
@@ -1106,8 +1106,8 @@
     container.innerHTML = `
       <div class="page-head">
         <div>
-          <h1 class="page-title">AI 分类标准 <small>自定义分类条件 · 用一句话让大模型生成爬取标准</small></h1>
-          <p class="page-sub">描述你关注的领域与采集要求，系统会调用当前接入的大模型生成「分类 + 关键词 + 资源类型 + 抓取标准」，确认后保存；之后的每次采集都会按它自动分类与筛选。</p>
+          <h1 class="page-title">分类标准 <small>自定义分类条件 · 本地关键词自动分类</small></h1>
+          <p class="page-sub">每个主题在采集时由本地关键词规则自动归类（不调用大模型、不产生 API 费用）。你可以手动维护分类与关键词；也可以在下方用一句话让大模型生成一套「分类 + 关键词 + 资源类型 + 抓取标准」，确认保存后才生效，采集过程仍然只走本地规则。</p>
         </div>
         <div class="page-actions">
           <button class="btn btn-sm" data-action="refresh">重新加载</button>
@@ -1117,7 +1117,7 @@
 
       <div class="card gen-panel">
         <div class="row-between wrap mb8">
-          <div class="section-title" style="margin:0">用一句话创建爬取标准 <span class="count">当前模型：${esc(model)}</span></div>
+          <div class="section-title" style="margin:0">可选：用一句话生成分类标准 <span class="count">仅手动点击时调用 · 当前模型：${esc(model)}</span></div>
           <div class="row wrap" style="gap:6px">
             <button class="chip clickable" data-action="fill-prompt" data-text="我关注 AI 大模型、芯片与消费电子新品：重点抓取科技资讯、产品发布、行业融资，过滤广告和促销，要图片与视频，正文至少 150 字。">示例：科技数码</button>
             <button class="chip clickable" data-action="fill-prompt" data-text="我关注财经与商业：A股、港股、美股行情，公司财报与投融资，宏观政策解读；不要股评荐股和营销软文，要 PDF 研报和 Excel 数据。">示例：财经商业</button>
@@ -1126,7 +1126,7 @@
         </div>
         <textarea class="input" id="gen-prompt" placeholder="例如：我关注人工智能与创业投资，想抓取科技媒体的热点新闻、发布会视频和研报 PDF，过滤广告和营销软文，正文至少 100 字……"></textarea>
         <div class="row-between wrap mt12">
-          <div class="small dim">生成后可预览，不会直接覆盖现有分类；点击「应用并保存」才生效。</div>
+          <div class="small dim">生成后可预览，不会直接覆盖现有分类；点击「应用并保存」才生效。采集与翻译过程不会调用大模型。</div>
           <button class="btn btn-primary" id="gen-btn" data-action="gen-categories">✦ 让大模型生成分类标准</button>
         </div>
         ${genHtml}
@@ -1143,7 +1143,7 @@
           <div class="form-row"><label class="input-label">正文最少字数（低于此值仍归档但标记低相关）</label><input class="input" id="std-minwords" type="number" min="0" value="${std.min_words ?? 0}"></div>
           <div class="form-row"><label class="input-label">相关度阈值（0–1，越高越严格）</label><input class="input" id="std-rel" type="number" min="0" max="1" step="0.05" value="${std.relevance_threshold ?? 0.3}"></div>
         </div>
-        <div class="form-row"><label class="input-label">补充抓取标准（会写入大模型的分类与摘要提示词）</label><textarea class="input" id="std-notes" placeholder="例如：过滤广告、软文和标题党；优先保留原创深度内容；涉及公司财报需保留 PDF 原文">${esc(std.notes || '')}</textarea></div>
+        <div class="form-row"><label class="input-label">补充抓取标准（说明关注领域 / 过滤条件，供人工与手动生成标准参考）</label><textarea class="input" id="std-notes" placeholder="例如：过滤广告、软文和标题党；优先保留原创深度内容；涉及公司财报需保留 PDF 原文">${esc(std.notes || '')}</textarea></div>
         <div class="row-between wrap">
           <label class="switch"><input type="checkbox" id="std-autotrans" ${std.auto_translate !== false ? 'checked' : ''}><span class="track"></span>采集完成后自动翻译为简体中文</label>
           <button class="btn btn-primary" data-action="save-standard">保存抓取标准</button>
@@ -1224,7 +1224,7 @@
           <div class="form-row"><label class="input-label">分类名称</label><input class="input" id="cf-name" value="${esc(c.name)}" placeholder="例如：人工智能"></div>
           <div class="form-row"><label class="input-label">正文最少字数（0 表示不限）</label><input class="input" id="cf-min" type="number" min="0" value="${c.min_words || 0}"></div>
         </div>
-        <div class="form-row"><label class="input-label">分类描述（同时作为大模型分类依据）</label><input class="input" id="cf-desc" value="${esc(c.description || '')}" placeholder="例如：AI 大模型、芯片、消费电子、产品发布与行业融资"></div>
+        <div class="form-row"><label class="input-label">分类描述（供关键词分类与手动生成标准参考）</label><input class="input" id="cf-desc" value="${esc(c.description || '')}" placeholder="例如：AI 大模型、芯片、消费电子、产品发布与行业融资"></div>
         <div class="form-row"><label class="input-label">包含关键词（逗号或顿号分隔）</label><input class="input" id="cf-kw" value="${esc((c.keywords || []).join('、'))}" placeholder="AI、大模型、芯片、手机"></div>
         <div class="form-row"><label class="input-label">排除关键词（命中则降低该分类得分，逗号分隔）</label><input class="input" id="cf-excl" value="${esc((c.exclude_keywords || []).join('、'))}" placeholder="广告、促销、抽奖"></div>
         <div class="form-row"><label class="input-label">关注资源类型</label><div class="row wrap" style="gap:6px">
@@ -1263,14 +1263,14 @@
     state.engines = engRes;
     const s = setRes.settings, p = setRes.paths;
     const llmCfg = s.llm || {}, trCfg = s.translate || {}, crCfg = s.crawl || {};
-    const models = (engRes.lingua && engRes.lingua.models) || [];
+    const trCaps = (engRes.lingua && engRes.lingua.models) || [];
     const keyPh = llmCfg.has_key ? `已保存 ${llmCfg.key_hint || '••••'}（留空保持不变）` : '请输入 API Key，例如 sk-...';
 
     container.innerHTML = `
       <div class="page-head">
         <div>
-          <h1 class="page-title">系统设置 <small>大模型 · 翻译引擎 · 爬虫 · ArchiveBox 归档</small></h1>
-          <p class="page-sub">所有配置保存在本地 <span class="mono">data/settings.json</span>；API Key 仅保存在本机，前端只显示脱敏提示。</p>
+          <h1 class="page-title">系统设置 <small>离线翻译 · 爬虫归档 · 可选大模型</small></h1>
+          <p class="page-sub">所有配置保存在本地 <span class="mono">data/settings.json</span>。翻译用本地 Argos 机器翻译模型，采集分类用本地关键词规则，都不调用大模型；API Key 仅用于你手动点击「生成分类标准」时，保存在本机且前端只显示脱敏提示。</p>
         </div>
         <div class="page-actions">
           <button class="btn btn-sm" data-action="go" data-view="computer">← 返回我的电脑</button>
@@ -1280,8 +1280,8 @@
       <div class="settings-layout">
 
         <div class="card setting-card" id="sec-llm">
-          <div class="row-between"><h3>大模型接入（分类 / 摘要 / 翻译标准）</h3>${llmCfg.has_key ? '<span class="badge badge-green">已配置 API Key</span>' : '<span class="badge badge-orange">未配置 API Key</span>'}</div>
-          <div class="desc">用于 AI 自动分类、生成摘要、生成分类标准，并同步给 LinguaHaru 作为翻译引擎（OpenAI 兼容接口，默认 DeepSeek）。</div>
+          <div class="row-between"><h3>大模型接入（可选：仅手动生成分类标准）</h3>${llmCfg.has_key ? '<span class="badge badge-green">已配置 API Key</span>' : '<span class="badge badge-orange">未配置 API Key</span>'}</div>
+          <div class="desc">仅在分类标准页面点击「让大模型生成分类标准」时才会调用（OpenAI 兼容接口，默认 DeepSeek）。<b>采集自动分类、翻译均完全本地运行，不会调用大模型，也不需要 API Key。</b></div>
           <div class="form-grid">
             <div class="form-row"><label class="input-label">API Key</label><input class="input" id="set-key" type="password" autocomplete="off" placeholder="${esc(keyPh)}"></div>
             <div class="form-row"><label class="input-label">接口地址 Base URL</label><input class="input" id="set-base" value="${esc(llmCfg.base_url || '')}" placeholder="https://api.deepseek.com/v1"></div>
@@ -1294,18 +1294,17 @@
             </div>
           </div>
           <div class="row-between wrap">
-            <span class="small dim" id="llm-result">点击「测试连接」向模型发送一条测试消息</span>
+            <span class="small dim" id="llm-result">点击「测试连接」发送一条测试消息（仅测试手动生成分类标准用）</span>
             <div class="row"><button class="btn btn-sm" data-action="test-llm">测试连接</button><button class="btn btn-sm btn-primary" data-action="save-settings">保存设置</button></div>
           </div>
         </div>
 
         <div class="card setting-card" id="sec-lingua">
-          <div class="row-between"><h3>LinguaHaru 翻译引擎</h3><span class="badge ${engRes.lingua.ok ? 'badge-green' : 'badge-orange'}">v${esc(engRes.lingua.version || '—')} ${engRes.lingua.ok ? '已加载' : '未就绪'}</span></div>
-          <div class="desc">自动将所有可翻译文件转为简体中文，保持原格式（Word / Excel / PPT / PDF / HTML / 字幕 / TXT / Markdown）；图片、音视频原样复制到翻译版目录。</div>
+          <div class="row-between"><h3>离线翻译器（Argos Translate 本地推理）</h3><span class="badge ${engRes.lingua.ok ? 'badge-green' : 'badge-orange'}">v${esc(engRes.lingua.version || '—')} ${engRes.lingua.ok ? '已加载' : '未就绪'}</span></div>
+          <div class="desc">使用本地 <b>Argos Translate / CTranslate2</b> 机器翻译模型把文件译为简体中文并保持原格式：Word / Excel / PPT / PDF（回填版式）/ HTML / 字幕 / TXT / Markdown / CSV / JSON。不调用 DeepSeek 或任何大模型 API，无需联网；图片、音视频原样复制到翻译版。</div>
           <div class="form-grid">
-            <div class="form-row"><label class="input-label">翻译模型（LinguaHaru 模型列表）</label>
-              <input class="input" id="set-tr-model" list="tr-models" value="${esc(trCfg.model || '(Deepseek) DeepSeek-V4.1-Flash')}">
-              <datalist id="tr-models">${models.map((m) => `<option value="${esc(m)}"></option>`).join('')}</datalist>
+            <div class="form-row"><label class="input-label">已就绪语言 → 简体中文（离线模型）</label>
+              <div class="input" style="display:flex;align-items:center;overflow:auto;white-space:normal;min-height:38px">${trCaps.length ? esc(trCaps.join('  ｜  ')) : '未读取到已安装语言包（可运行 scripts\\install_argos_models.py）'}</div>
             </div>
             <div class="form-row"><label class="input-label">目标语言</label><input class="input" value="简体中文（各格式保持原排版）" disabled></div>
           </div>
@@ -1317,7 +1316,7 @@
             </div>
           </div>
           <div class="row-between wrap">
-            <span class="small dim" id="tr-result">${models.length ? '可用模型：' + esc(models.slice(0, 4).join(' / ')) : '未读取到模型列表'}</span>
+            <span class="small dim" id="tr-result">${trCaps.length ? '离线语言包：' + esc(trCaps.slice(0, 4).join(' / ')) + ' · 不调用大模型' : '未读取到离线语言包'}</span>
             <div class="row"><button class="btn btn-sm" data-action="test-translate">测试翻译引擎</button><button class="btn btn-sm btn-primary" data-action="save-settings">保存设置</button></div>
           </div>
         </div>
@@ -1355,8 +1354,8 @@
         </div>
 
         <div class="card setting-card" id="sec-engines">
-          <h3>四大引擎状态</h3>
-          <div class="desc">点击「测试」会真实调用对应引擎（Scrapling 抓取 example.com、ArchiveBox 检查 CLI、LinguaHaru 翻译一段测试文本、DeepSeek 发送一条测试消息）。</div>
+          <h3>引擎状态</h3>
+          <div class="desc">点击「测试」会真实调用对应引擎（Scrapling 抓取 example.com、ArchiveBox 检查 CLI、Argos 离线翻译一段测试文本、可选大模型发送一条测试消息）。采集自动分类与翻译不依赖大模型。</div>
           <div class="engine-row" id="sec-scrapling">
             <div class="e-name">Scrapling <span class="badge badge-green">v${esc(engRes.scrapling.version || '0.5.4')}</span></div>
             <div class="e-desc">页面抓取引擎：Fetcher（HTTP）+ StealthyFetcher（隐身浏览器）</div>
@@ -1371,14 +1370,14 @@
             <button class="btn btn-sm" data-action="reveal" data-path="${esc(p.archivebox || '')}">打开归档库</button>
           </div>
           <div class="engine-row" id="sec-lingua-row">
-            <div class="e-name">LinguaHaru <span class="badge ${engRes.lingua.ok ? 'badge-green' : 'badge-orange'}">v${esc(engRes.lingua.version || '—')}</span></div>
-            <div class="e-desc">多格式文档翻译引擎：保持原格式输出简体中文，已接入 DeepSeek 翻译模型</div>
+            <div class="e-name">Argos Translate 离线翻译器 <span class="badge ${engRes.lingua.ok ? 'badge-green' : 'badge-orange'}">v${esc(engRes.lingua.version || '—')}</span></div>
+            <div class="e-desc">多格式文档翻译：本地 CTranslate2 推理，保持原排版输出简体中文，不调用大模型；语言包位于 engines/argos/packages</div>
             <span class="e-result" id="eng-res-lingua"></span>
             <button class="btn btn-sm" data-action="test-engine" data-engine="lingua">测试</button>
           </div>
           <div class="engine-row">
-            <div class="e-name">DeepSeek 大模型 <span class="badge ${llmCfg.has_key ? 'badge-green' : 'badge-orange'}">${llmCfg.has_key ? '已配置' : '未配置'}</span></div>
-            <div class="e-desc">分类 / 摘要 / 分类标准生成 · 当前模型：<span class="mono">${esc(llmCfg.model || '—')}</span></div>
+            <div class="e-name">大模型（可选） <span class="badge ${llmCfg.has_key ? 'badge-green' : 'badge-orange'}">${llmCfg.has_key ? '已配置' : '未配置'}</span></div>
+            <div class="e-desc">仅手动生成分类标准时使用（采集自动分类/翻译不调用）· 当前模型：<span class="mono">${esc(llmCfg.model || '—')}</span></div>
             <span class="e-result" id="eng-res-llm"></span>
             <button class="btn btn-sm" data-action="test-engine" data-engine="llm">测试</button>
           </div>
@@ -1391,7 +1390,7 @@
           <div class="path-row"><span class="p-label">内容库（输出）</span><span class="p-val">${esc(p.output)}</span><button class="btn btn-xs" data-action="reveal" data-path="${esc(p.output)}">打开</button><button class="btn btn-xs" data-action="go" data-view="library">浏览</button></div>
           <div class="path-row"><span class="p-label">数据目录</span><span class="p-val">${esc(p.data)}</span><button class="btn btn-xs" data-action="reveal" data-path="${esc(p.data)}">打开</button></div>
           <div class="path-row"><span class="p-label">ArchiveBox 库</span><span class="p-val">${esc(p.archivebox)}</span><button class="btn btn-xs" data-action="reveal" data-path="${esc(p.archivebox)}">打开</button></div>
-          <div class="path-row"><span class="p-label">LinguaHaru 引擎</span><span class="p-val">${esc(p.lingua)}</span><button class="btn btn-xs" data-action="reveal" data-path="${esc(p.lingua)}">打开</button></div>
+          <div class="path-row"><span class="p-label">离线翻译引擎（Argos）</span><span class="p-val">${esc(p.argos || p.lingua)}</span><button class="btn btn-xs" data-action="reveal" data-path="${esc(p.argos || p.lingua)}">打开</button></div>
         </div>
 
       </div>
@@ -1412,7 +1411,7 @@
     const chk = (id) => { const e = $(id); return e ? e.checked : undefined; };
     const payload = {
       llm: { base_url: val('#set-base'), model: val('#set-model') },
-      translate: { model: val('#set-tr-model'), max_file_mb: num('#set-tr-maxmb'), enabled: chk('#set-tr-enabled'), translate_html: chk('#set-tr-html') },
+      translate: { max_file_mb: num('#set-tr-maxmb'), enabled: chk('#set-tr-enabled'), translate_html: chk('#set-tr-html') },
       crawl: {
         default_mode: val('#set-mode'), request_timeout: num('#set-timeout'), max_sites_per_run: num('#set-sites'),
         default_max_pages: num('#set-pages'), max_attachment_mb: num('#set-attmb'), max_images: num('#set-img'),
@@ -1456,7 +1455,7 @@
 
   async function testTranslate() {
     const el = $('#tr-result');
-    if (el) { el.textContent = '正在调用 LinguaHaru 测试翻译（约需数秒）…'; el.style.color = 'var(--muted)'; }
+    if (el) { el.textContent = '正在调用本地 Argos 离线翻译器测试（无需联网/大模型，约需数秒）…'; el.style.color = 'var(--muted)'; }
     try {
       const r = await api('/api/settings/test-translate', { method: 'POST' });
       if (el) { el.textContent = r.ok ? `翻译测试通过 · v${r.version || ''} · ${r.elapsed || 0}s · 输出 ${r.reply || ''}（${r.status || 'translated'}）` : `翻译测试失败：${String(r.error || '').slice(0, 180)}`; el.style.color = r.ok ? 'var(--green)' : 'var(--orange)'; }

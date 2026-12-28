@@ -44,55 +44,10 @@ def keyword_classify(title: str, text: str, categories: list, hint: str = "") ->
 
 
 def classify(title: str, text: str, url: str = "", source_name: str = "", hint: str = "") -> dict:
+    """Always classify locally with keyword rules (never calls an LLM during crawl)."""
     data = store.load_categories()
     categories = data.get("categories", [])
-    if not llm.is_configured():
-        return keyword_classify(title, text, categories, hint)
-    cat_lines = []
-    for c in categories:
-        kws = "、".join(c.get("keywords", [])[:18])
-        cat_lines.append(f"- {c['name']}：{c.get('description', '')}；关键词：{kws}")
-    system = (
-        "你是热点内容分类器。根据给定的分类标准，对网页内容进行分类、打标签、写摘要。"
-        "只输出 JSON 对象，不要输出 Markdown 或解释。"
-    )
-    user = (
-        "分类列表（必须从这些名称中选一个）：\n" + "\n".join(cat_lines) +
-        f"\n\n分类提示：{hint or '无'}\n来源：{source_name or '未知'}\nURL：{url}\n标题：{title}\n正文节选：\n{(text or '')[:2800]}\n\n"
-        "输出 JSON 字段：{\"category\":\"分类名\",\"tags\":[\"标签1\",\"标签2\"],\"summary\":\"80字以内中文摘要\","
-        "\"score\":0.0到1.0的相关度,\"reason\":\"一句话判断理由\"}"
-    )
-    try:
-        out = llm.chat_json(system, user, temperature=0.1, max_tokens=700)
-        names = [c["name"] for c in categories]
-        cat = out.get("category", "")
-        if cat not in names:
-            for n in names:
-                if n and n in str(cat):
-                    cat = n
-                    break
-            else:
-                cat = "其他"
-        tags = out.get("tags") or []
-        if isinstance(tags, str):
-            tags = [t.strip() for t in re.split(r"[,，、#]", tags) if t.strip()]
-        tags = [str(t)[:20] for t in tags][:6]
-        try:
-            score = float(out.get("score", 0.6))
-        except Exception:
-            score = 0.6
-        return {
-            "category": cat,
-            "tags": tags,
-            "summary": str(out.get("summary", ""))[:240],
-            "score": round(max(0.0, min(1.0, score)), 2),
-            "reason": str(out.get("reason", ""))[:200],
-            "by": "llm",
-        }
-    except Exception as e:  # noqa: BLE001
-        fb = keyword_classify(title, text, categories, hint)
-        fb["reason"] = f"大模型分类失败，已降级为关键词匹配: {str(e)[:120]}"
-        return fb
+    return keyword_classify(title, text, categories, hint)
 
 
 def _norm_list(v) -> list:

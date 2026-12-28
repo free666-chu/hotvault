@@ -56,7 +56,7 @@ DEFAULT_SETTINGS = {
     },
     "translate": {
         "enabled": True,
-        "model": "(Deepseek) DeepSeek-V4.1-Flash",
+        "model": "argos-offline",
         "dst_lang": "中文",
         "src_lang": "Auto",
         "translate_html": True,

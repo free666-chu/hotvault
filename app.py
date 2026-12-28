@@ -25,10 +25,6 @@ async def lifespan(app: FastAPI):
     paths.ensure_dirs()
     pipeline.load_tasks()
     try:
-        translator.remember_synced_key()
-    except Exception:
-        pass
-    try:
         scheduler.manager.start()
     except Exception as e:  # noqa: BLE001
         print(f"[HotVault] scheduler start failed: {e}", flush=True)
@@ -97,10 +93,12 @@ def overview():
         abx = archiver.collection_info()
     except Exception:
         abx = {"version": "0.9.77", "initialized": False}
+    tr_info = translator.engine_info()
     engines = {
         "scrapling": {"ok": True, "version": _scrapling_version()},
         "archivebox": {"ok": bool(abx.get("initialized")), "version": abx.get("version", "")},
-        "lingua": {"ok": paths.LINGUA_DIR.exists(), "version": translator._lh_version()},
+        "lingua": {"ok": bool(tr_info.get("ok")), "version": tr_info.get("version", ""),
+                   "models": tr_info.get("models", []), "engine": tr_info.get("engine", "")},
         "llm": {"ok": llm.is_configured(), "model": store.load_settings()["llm"].get("model", ""),
                 "base_url": store.load_settings()["llm"].get("base_url", "")},
     }
@@ -634,7 +632,7 @@ def api_open_url(payload: dict = Body(...)):
 
 @app.get("/api/settings")
 def api_settings_get():
-    return {"settings": _masked_settings(), "paths": {"root": str(paths.ROOT), "output": str(paths.OUTPUT_DIR), "data": str(paths.DATA_DIR), "archivebox": str(paths.ARCHIVEBOX_DIR), "lingua": str(paths.LINGUA_DIR)}}
+    return {"settings": _masked_settings(), "paths": {"root": str(paths.ROOT), "output": str(paths.OUTPUT_DIR), "data": str(paths.DATA_DIR), "archivebox": str(paths.ARCHIVEBOX_DIR), "lingua": str(paths.ROOT / "engines" / "argos"), "argos": str(paths.ROOT / "engines" / "argos")}}
 
 
 @app.put("/api/settings")
@@ -648,8 +646,6 @@ def api_settings_put(payload: dict = Body(...)):
             llm_in["api_key"] = current["llm"].get("api_key", "")
     new = store.deep_merge(current, incoming)
     store.save_settings(new)
-    if new["llm"].get("api_key"):
-        translator.sync_api_key(new["llm"]["api_key"], new["translate"].get("model", ""))
     return {"ok": True, "settings": _masked_settings()}
 
 
@@ -669,14 +665,13 @@ def api_engines():
         abx = archiver.test_engine()
     except Exception as e:  # noqa: BLE001
         abx = {"ok": False, "error": str(e)}
-    try:
-        ling_models = translator._lh()["backend"].scan_online_models()
-    except Exception:
-        ling_models = []
+    tr_info = translator.engine_info()
     return {
         "scrapling": {"ok": True, "version": _scrapling_version()},
         "archivebox": abx,
-        "lingua": {"ok": paths.LINGUA_DIR.exists(), "version": translator._lh_version(), "models": ling_models},
+        "lingua": {"ok": bool(tr_info.get("ok")), "version": tr_info.get("version", ""),
+                   "models": tr_info.get("models", []), "pairs": tr_info.get("pairs", []),
+                   "engine": tr_info.get("engine", "")},
         "llm": {"configured": llm.is_configured(), "model": store.load_settings()["llm"].get("model", "")},
     }
 
@@ -701,7 +696,7 @@ def api_engine_test(payload: dict = Body(...)):
         try:
             r = translator.test_engine()
             if r.get("ok"):
-                return {"ok": True, "detail": f"翻译测试通过 · v{r.get('version')} · {r.get('elapsed')}s"}
+                return {"ok": True, "detail": f"离线翻译测试通过 · Argos v{r.get('version')} · {r.get('elapsed')}s · {r.get('reply')}"}
             return {"ok": False, "detail": str(r.get("error"))[:200]}
         except Exception as e:  # noqa: BLE001
             return {"ok": False, "detail": str(e)[:200]}
